@@ -107,8 +107,8 @@ export function StaffBar({ section, children }: { section: Section; children?: R
       <Header sub={session?.role === 'owner' ? `Owner${section === 'owner' ? '' : ` in ${section}`}` : (session?.name ?? '')}>
         <div className="tools">
           {children}
-          <button className="ghost" onClick={() => { setSession(''); location.hash = '#/' }}>
-            <LogOut size={18} /> Log out
+          <button className="ghost" aria-label="Log out" onClick={() => { setSession(''); location.hash = '#/' }}>
+            <LogOut size={18} /> <span className="roomy">Log out</span>
           </button>
         </div>
       </Header>

@@ -1,0 +1,43 @@
+// Lets the installed app open without internet. Pages come from the network first, so updates show up
+// on the next open. Built files have a hash in their name and never change, so the cache is safe for them.
+const CACHE = 'madina-v1'
+
+const SHELL = ['./manifest.webmanifest', './logo.png', './logo-pot.png', './logo-lid.png', './icon-192.png']
+
+/** Store the page, the script and style it names, and the logo, so one visit is enough to work offline. */
+async function precache() {
+  const page = await fetch('./', { cache: 'no-cache' })
+  const built = [...(await page.clone().text()).matchAll(/(?:src|href)="(\.\/assets\/[^"]+)"/g)].map((m) => m[1])
+  const cache = await caches.open(CACHE)
+  await cache.put('./', page)
+  await cache.addAll([...built, ...SHELL])
+}
+
+self.addEventListener('install', (e) => {
+  self.skipWaiting()
+  e.waitUntil(precache())
+})
+self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()))
+
+self.addEventListener('fetch', (e) => {
+  const { request } = e
+  if (request.method !== 'GET' || !request.url.startsWith(self.registration.scope)) return
+  e.respondWith(request.url.includes('/assets/') ? cacheFirst(request) : networkFirst(request))
+})
+
+async function save(request, response) {
+  if (response.ok) await (await caches.open(CACHE)).put(request, response.clone())
+  return response
+}
+async function cacheFirst(request) {
+  return (await caches.match(request, { ignoreVary: true })) ?? save(request, await fetch(request))
+}
+async function networkFirst(request) {
+  try {
+    return await save(request, await fetch(request))
+  } catch (error) {
+    const hit = await caches.match(request, { ignoreSearch: true, ignoreVary: true })
+    if (hit) return hit
+    throw error
+  }
+}

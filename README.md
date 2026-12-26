@@ -13,6 +13,8 @@ Table ordering for Madina Hotel, Vasai-Virar: 12 tables, 42 dishes, four screens
 Owner settings: menu items, one-by-one and bulk price changes, staff, subscription, tables, tax, UPI, table QR, PIN,
 backup and demo data.
 
+The app can be installed from the home page. `public/sw.js` keeps a copy so it opens without internet.
+
 ## Plans
 
 | Plan | Orders a day | Price |

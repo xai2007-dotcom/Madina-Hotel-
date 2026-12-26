@@ -23,7 +23,7 @@ export function Stepper({ dish, cart, setCart }: { dish: Dish; cart: Cart; setCa
       <button aria-label={`Remove one ${dish.name}`} onClick={() => change(-1)}>
         <Minus size={17} />
       </button>
-      <b aria-live="polite">{qty}</b>
+      <b key={qty} aria-live="polite">{qty}</b>
       <button aria-label={`Add one more ${dish.name}`} disabled={dish.soldOut || qty >= 99} onClick={() => change(1)}>
         <Plus size={17} />
       </button>

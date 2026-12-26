@@ -1,4 +1,4 @@
-import { Printer } from 'lucide-react'
+import { ChartColumn, History as HistoryIcon, Printer, ReceiptText, Settings as SettingsIcon } from 'lucide-react'
 import { useState } from 'react'
 import { billTotals, linesTotal, mergeLines, ordersTotal, sessionOf, tableList } from '../lib/engine'
 import { dateTime, dayLabel, dayOf, money, plural } from '../lib/format'
@@ -9,8 +9,8 @@ import { StaffBar } from '../ui/Gate'
 import { Qr } from '../ui/Qr'
 import { Settings, Usage } from './Settings'
 
-const TABS = ['Overview', 'Bills', 'History', 'Settings'] as const
-type Tab = (typeof TABS)[number]
+const TABS = { Overview: ChartColumn, Bills: ReceiptText, History: HistoryIcon, Settings: SettingsIcon }
+type Tab = keyof typeof TABS
 
 export function Owner() {
   const { orders } = useHotel()
@@ -21,15 +21,15 @@ export function Owner() {
       <StaffBar section="owner" />
       <nav className="tabs" aria-label="Sections">
         <div className="wrap">
-          {TABS.map((t) => (
-            <button key={t} aria-current={t === tab ? 'page' : undefined} onClick={() => setTab(t)}>
-              {t}
-              {t === 'Bills' && tables > 0 && ` (${tables})`}
+          {(Object.entries(TABS) as [Tab, typeof ChartColumn][]).map(([t, Icon]) => (
+            <button key={t} aria-current={t === tab ? 'page' : undefined} onClick={() => { setTab(t); scrollTo(0, 0) }}>
+              <Icon size={20} />
+              <span>{t}{t === 'Bills' && tables > 0 && ` (${tables})`}</span>
             </button>
           ))}
         </div>
       </nav>
-      <main className="wrap">
+      <main className="wrap" key={tab}>
         <Calls role="owner" />
         {tab === 'Overview' && <Overview />}
         {tab === 'Bills' && <Bills />}
