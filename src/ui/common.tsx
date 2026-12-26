@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { linesTotal, RuleError, STATUS } from '../lib/engine'
 import { clock, money } from '../lib/format'
-import { send, useHotel } from '../lib/store'
+import { isQuick, send, useHotel } from '../lib/store'
 import type { Action, Order, Role } from '../lib/types'
 
 type Toast = { text: string; bad: boolean }
@@ -45,19 +45,26 @@ export function useAct(role: Role) {
   const [busy, setBusy] = useState(false)
   const lock = useRef(false)
   const act = async (action: Action, done?: string) => {
-    if (lock.current) return false
-    lock.current = true
-    setBusy(true)
+    const quick = isQuick(action)
+    if (lock.current && !quick) return false
+    if (!quick) {
+      lock.current = true
+      setBusy(true)
+    }
     try {
-      await send(role, action)
-      if (done) notify(done)
+      const sent = send(role, action)
+      if (quick && done) notify(done)
+      await sent
+      if (!quick && done) notify(done)
       return true
     } catch (e) {
       notify(problem(e), true)
       return false
     } finally {
-      lock.current = false
-      setBusy(false)
+      if (!quick) {
+        lock.current = false
+        setBusy(false)
+      }
     }
   }
   return { act, busy }

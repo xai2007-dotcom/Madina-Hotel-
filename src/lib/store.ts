@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { emptyState, RuleError } from './engine.ts'
+import { apply, emptyState, RuleError } from './engine.ts'
 import { supabase } from './supabase.ts'
 import type { Action, Bill, PayMethod, Role, State } from './types.ts'
 
@@ -23,17 +23,52 @@ export interface Report {
 
 const TOKEN = 'madina-hotel:staff'
 const guest: Me = { role: 'guest', name: '' }
-let view: View = { ...emptyState(), menu: [], me: guest, status: 'loading' }
+const CACHE = 'madina-hotel:view1'
+/** What the server last said. */
+let base: View = { ...emptyState(), menu: [], me: guest, status: 'loading' }
+/** Quick changes already shown on screen that the server has not confirmed yet. */
+let pending: { as: Role; action: Action }[] = []
 let rev: number | null = null
 let menuRev: number | null = null
+
+// Open with the last known screen. The server corrects it a moment later.
+try {
+  const saved = JSON.parse(localStorage.getItem(CACHE)!)
+  base = { ...base, ...saved.view, status: 'live' }
+  menuRev = saved.menuRev
+} catch {
+  localStorage.removeItem(CACHE)
+}
+let view = base
 let table: number | null = null
 /** Goes up when the person or table changes, so a reply meant for the old one is dropped. */
 let asking = 0
 const listeners = new Set<() => void>()
 
 function update(next: Partial<View>) {
-  view = { ...view, ...next }
+  base = { ...base, ...next }
+  show()
+}
+
+function show() {
+  view = pending.reduce((v, p) => {
+    try {
+      return { ...v, ...apply(v, p.as, p.action, Date.now()) }
+    } catch {
+      return v // The server has it already, or will refuse it.
+    }
+  }, base)
   listeners.forEach((l) => l())
+}
+
+function remember() {
+  // A guest's phone keeps only the menu. Orders there belong to one table and one visit.
+  const v = base.me.role === 'guest' ? { ...base, orders: [], calls: [], sessions: {} } : base
+  try {
+    localStorage.setItem(CACHE, JSON.stringify({ menuRev, view: v }))
+  } catch {
+    // Storage is full or blocked. The app only opens slower.
+  }
 }
 
 async function rpc(name: string, args: object = {}) {
@@ -62,22 +97,23 @@ export function refresh(): Promise<void> {
           continue
         }
         // A login that ended elsewhere changes who we are but not the revision, so read everything again.
-        if (v.same && (v.me.role !== view.me.role || v.me.name !== view.me.name)) {
+        if (v.same && (v.me.role !== base.me.role || v.me.name !== base.me.name)) {
           rev = null
           again = true
           continue
         }
         if (v.same) {
-          if (view.status !== 'live') update({ status: 'live' })
+          if (base.status !== 'live') update({ status: 'live' })
           continue
         }
         const { rev: r, menuRev: m, menu, ...rest } = v
         rev = r
         menuRev = m
         const { plan, planRequest, daily, undoPrices, staff, nextBill } = { ...emptyState(), ...rest }
-        update({ ...rest, plan, planRequest, daily, undoPrices, staff, nextBill, menu: menu ?? view.menu, status: 'live' })
+        update({ ...rest, plan, planRequest, daily, undoPrices, staff, nextBill, menu: menu ?? base.menu, status: 'live' })
+        remember()
       } catch {
-        update({ status: view.status === 'loading' ? 'loading' : 'offline' })
+        update({ status: base.status === 'loading' ? 'loading' : 'offline' })
       }
     } while (again)
     running = undefined
@@ -88,6 +124,8 @@ export function refresh(): Promise<void> {
 /** Read everything again as someone else, dropping what the last person could see. */
 function changePerson() {
   asking++
+  pending = []
+  localStorage.removeItem(CACHE)
   rev = null
   update({ orders: [], calls: [], staff: [], me: guest, status: 'loading' })
   return refresh()
@@ -112,7 +150,7 @@ export function connect() {
     setTimeout(() => {
       queued = false
       void refresh()
-    }, 150)
+    }, 30)
   }
   supabase
     .channel('hotel')
@@ -122,22 +160,58 @@ export function connect() {
   setInterval(() => document.visibilityState === 'visible' && soon(), 20_000)
   document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && soon())
   addEventListener('online', soon)
-  addEventListener('offline', () => update({ status: view.status === 'loading' ? 'loading' : 'offline' }))
+  addEventListener('offline', () => update({ status: base.status === 'loading' ? 'loading' : 'offline' }))
 }
 
 /* Writing */
 async function call(body: object) {
-  const { data, error } = await supabase.functions.invoke('hotel', { body: { token: localStorage.getItem(TOKEN), ...body } })
-  if (!error) return data
-  const reply = 'context' in error && error.context instanceof Response ? await error.context.json().catch(() => null) : null
-  throw new RuleError(reply?.error ?? 'No connection. Check the internet and try again.')
+  // The function must run next to the database, or each of its steps crosses the world.
+  const url = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/hotel?forceFunctionRegion=eu-west-2`
+  const { data } = await supabase.auth.getSession()
+  let res: Response
+  try {
+    res = await fetch(url, {
+      method: 'POST',
+      // Without extra headers the browser skips its permission check, which saves a round trip.
+      headers: { 'Content-Type': 'text/plain', ...(data.session && { Authorization: `Bearer ${data.session.access_token}` }) },
+      body: JSON.stringify({ token: localStorage.getItem(TOKEN), ...body }),
+      signal: AbortSignal.timeout(15_000),
+    })
+  } catch {
+    throw new RuleError('No connection. Check the internet and try again.')
+  }
+  const reply = await res.json().catch(() => null)
+  if (!res.ok) throw new RuleError(reply?.error ?? 'That did not go through. Please try again.')
+  return reply
 }
 
+/** Shown at once and sent behind. Orders and payments are not here: those wait until they are saved. */
+export const isQuick = (a: Action) => a.type === 'advance' || a.type === 'resolveCall' || a.type === 'cancel' || a.type === 'soldOut'
+
+let queue: Promise<unknown> = Promise.resolve()
+
 export async function send(as: Role, action: Action) {
+  if (!isQuick(action)) {
+    try {
+      await call({ as, action })
+    } finally {
+      await refresh()
+    }
+    return
+  }
+  apply(view, as, action, Date.now()) // Throws here if the rules do not allow it.
+  const entry = { as, action }
+  pending = [...pending, entry]
+  show()
+  // One at a time, so "preparing" always reaches the server before "ready".
+  const sent = queue.then(() => call({ as, action }))
+  queue = sent.catch(() => {})
   try {
-    await call({ as, action })
+    await sent
   } finally {
     await refresh()
+    pending = pending.filter((p) => p !== entry)
+    show()
   }
 }
 

@@ -22,7 +22,7 @@ export function ReadyAlert() {
     const ctx = new AudioContext()
     audio.current = ctx
     const check = () => setSound(ctx.state === 'running')
-    const wake = () => void ctx.resume()
+    const wake = () => void ctx.resume().catch(() => {}) // Fails only when already closed
     check()
     ctx.addEventListener('statechange', check)
     document.addEventListener('click', wake)

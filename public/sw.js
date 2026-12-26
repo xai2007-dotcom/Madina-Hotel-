@@ -33,11 +33,10 @@ async function cacheFirst(request) {
   return (await caches.match(request, { ignoreVary: true })) ?? save(request, await fetch(request))
 }
 async function networkFirst(request) {
-  try {
-    return await save(request, await fetch(request))
-  } catch (error) {
-    const hit = await caches.match(request, { ignoreSearch: true, ignoreVary: true })
-    if (hit) return hit
-    throw error
-  }
+  const fresh = fetch(request).then((response) => save(request, response))
+  const saved = await caches.match(request, { ignoreSearch: true, ignoreVary: true })
+  if (!saved) return fresh
+  // On a slow network open the saved copy. The new one is kept for next time.
+  const late = new Promise((done) => setTimeout(done, 1200, saved))
+  return Promise.race([fresh.catch(() => saved), late])
 }

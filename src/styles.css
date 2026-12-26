@@ -296,22 +296,21 @@ select { font: inherit; font-weight: 600; min-height: 46px; padding: 0 10px; bor
 .steam path:nth-child(2) { animation-delay: 1.5s; }
 .steam path:nth-child(3) { animation-delay: 1.2s; }
 .steam path:nth-child(4) { animation-delay: 2.1s; }
-.signboard h1, .signboard address { animation: rise .6s .1s backwards; }
-.door, .extras > * { animation: rise .5s .25s cubic-bezier(.2, .8, .3, 1) backwards; }
-.door:nth-child(2) { animation-delay: .35s; }
-.door:nth-child(3) { animation-delay: .43s; }
-.extras > * { animation-delay: .52s; }
-main.wrap > *, .kcard, .ticket, .settings button { animation: rise .35s backwards; }
+.signboard h1, .signboard address { animation: rise .3s backwards; }
+.door, .extras > * { animation: rise .3s .05s cubic-bezier(.2, .8, .3, 1) backwards; }
+.door:nth-child(2) { animation-delay: .1s; }
+.door:nth-child(3) { animation-delay: .13s; }
+.extras > * { animation-delay: .16s; }
 .toast { animation: drop .25s; }
-.sheet[open] { animation: sheet .28s cubic-bezier(.2, .8, .3, 1); }
-.dock { animation: rise .3s; }
+.sheet[open] { animation: sheet .16s cubic-bezier(.2, .8, .3, 1); }
+.dock { animation: rise .15s; }
 .step b { animation: bump .25s; }
 .plot i { transform-origin: bottom; animation: grow .6s cubic-bezier(.2, .8, .3, 1) backwards; }
 .meter i, .rank i { transform-origin: left; animation: stretch .6s cubic-bezier(.2, .8, .3, 1) backwards; }
 .call svg { transform-origin: top; animation: ring 2.4s infinite; }
-.floor .ready { animation: glow 1.8s infinite; }
+.floor .ready { box-shadow: 0 0 0 5px #fbd085aa; }
 .progress li { transition: border-color .4s; }
-button, .door, .arch, .extras > a { transition: transform .15s, background-color .15s, border-color .15s, box-shadow .15s; }
+button, .door, .arch, .extras > a { transition: transform .1s; touch-action: manipulation; }
 button:active:not(:disabled), .door:active, .arch:active, .extras > a:active { transform: scale(.96); }
 @media (hover: hover) {
   .door:hover { transform: translateY(-4px); box-shadow: 0 10px 24px #0b2a2226; }
