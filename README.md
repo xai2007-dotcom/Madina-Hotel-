@@ -4,13 +4,13 @@ Table ordering for Madina Hotel, Vasai West: 12 tables, 42 dishes, four screens 
 
 | Screen | Address | Who | What it does |
 |---|---|---|---|
-| Waiter | `#/waiter` | Waiter PIN | Table status, take orders, mark served, cancel new orders |
-| Kitchen | `#/kitchen` | Kitchen PIN | New, Preparing and Ready columns, sound alert |
-| Owner | `#/owner` | Owner PIN | Sales, bills, history and all settings. Can also open Waiter and Kitchen |
+| Waiter | `#/waiter` | Name and PIN | Table status, take orders, mark served, cancel new orders |
+| Kitchen | `#/kitchen` | Name and PIN | New, Preparing and Ready columns, sound alert |
+| Owner | `#/owner` | Email and password | Sales, bills, history and all settings. Can also open Waiter and Kitchen |
 | Menu | `#/menu` | Anyone | Read-only menu |
 | Table | `#/table/7` | Anyone | Phone ordering, only while Table QR is on in Settings |
 
-Owner settings: menu items, one-by-one and bulk price changes, staff, subscription, tables, tax, UPI, table QR, PIN,
+Owner settings: menu items, one-by-one and bulk price changes, staff, subscription, tables, tax, UPI, table QR, password,
 backup and demo data.
 
 The app can be installed from the home page. `public/sw.js` keeps a copy so it opens without internet.
@@ -23,18 +23,25 @@ The app can be installed from the home page. `public/sw.js` keeps a copy so it o
 | Growth | 2,000 | ₹3,000 |
 | Unlimited | No limit | ₹5,000 |
 
-Days are counted in Indian time. The owner can only request a plan. Turning it on is the `planActivate` action of the
-`admin` role, which needs a provider screen or payment webhook on the server. Until then Settings shows test buttons.
+Days are counted in Indian time. The owner can only request a plan. After payment, turn it on in the Supabase SQL editor:
+`select private.set_plan('growth');`
 
-## Status: not ready for real orders
+## How it works
 
-Data is saved in one browser and syncs between its tabs only. PINs are a screen lock, not security. Both need a shared
-database with server login. Setting `shared: true` on the new store hides the setup notices and plan test buttons.
+- Data is in Supabase, in the `private` schema, which the web API cannot reach.
+- Screens read through `hotel_view`, `hotel_report` and `hotel_bills`. Each checks who is asking.
+- Every change goes to the `hotel` Edge Function, which runs the rules in `src/lib/engine.ts` and saves in one step.
+- After each change a live message tells every open screen to refresh.
+- Five wrong PINs lock that name for 5 minutes. Changing a PIN logs that person out.
+
+To make someone the owner, create the user under Authentication in Supabase, then run in the SQL editor:
+`insert into private.owners select id from auth.users where email = '...';`
 
 ## Run
 
 ```bash
 npm install
+cp .env.example .env.local   # then fill in the project URL and publishable key
 npm run dev
 ```
 
@@ -43,9 +50,8 @@ npm run dev
 ## Code
 
 - `src/lib/engine.ts`: every rule for orders and bills, as one pure function
-- `src/lib/store.ts`: where data is saved. Replace `store` here to move to Supabase
+- `src/lib/store.ts`: reading, writing, login and live updates
+- `supabase/migrations/`: tables and database functions
+- `supabase/functions/hotel/`: the server function. Deploy it again after changing `engine.ts`
 - `src/lib/menu.ts`: starting menu. A dish's position is its id, so only add at the end
 - `src/pages/`: the four screens
-
-When moving to Supabase, repeat the checks in `engine.ts` on the server. The role sent by a screen proves nothing
-without login.
