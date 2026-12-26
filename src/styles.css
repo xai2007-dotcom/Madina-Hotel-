@@ -131,7 +131,7 @@ main { padding: 20px 0 120px; }
 .filters .chips { margin-top: 6px; }
 .chip { white-space: nowrap; flex: none; padding-inline: 14px; }
 .chip[aria-pressed='true'] { background: var(--green); border-color: var(--green); color: #fff; }
-.chip .mark { background: #fff; }
+.chip .mark { background-color: #fff; }
 .diet { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
 .dishes { margin: 6px 0 24px; }
 .dish { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--line); min-height: 68px; }
