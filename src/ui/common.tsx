@@ -71,6 +71,10 @@ export function useNow(every = 15_000) {
 }
 
 export function Header({ sub, children }: { sub: string; children?: ReactNode }) {
+  const { demo } = useHotel()
+  const warning = demo
+    ? 'Demo data is showing. Remove it in owner Settings.'
+    : store.shared ? '' : 'Setup mode: orders stay on this device only.'
   return (
     <header className="top">
       <div className="wrap row">
@@ -82,7 +86,7 @@ export function Header({ sub, children }: { sub: string; children?: ReactNode })
         </a>
         {children}
       </div>
-      <p className="demo">Demo: orders stay on this device. Not for real orders yet.</p>
+      {warning && <p className="demo">{warning}</p>}
     </header>
   )
 }
@@ -101,7 +105,7 @@ export function Ticket({ order, prices = true, children }: { order: Order; price
       <div className="row">
         <b>#{order.no}</b>
         <span className="muted">
-          {order.source}, {clock(order.placedAt)}
+          {order.by ?? order.source}, {clock(order.placedAt)}
         </span>
         <StatusTag order={order} />
       </div>
@@ -148,6 +152,13 @@ export function Calls({ role }: { role: 'waiter' | 'kitchen' | 'owner' }) {
     </section>
   )
 }
+
+export const Switch = ({ label, on, disabled, onChange }: {
+  label: string
+  on: boolean
+  disabled: boolean
+  onChange: (on: boolean) => void
+}) => <button className="switch" role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={() => onChange(!on)} />
 
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)

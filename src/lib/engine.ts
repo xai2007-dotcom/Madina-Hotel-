@@ -1,10 +1,17 @@
 import { seedMenu } from './menu'
 import { sampleState } from './sample'
-import type { Action, Cart, Dish, Line, Order, Role, State, Status } from './types'
+import { dayOf, money } from './format'
+import type { Action, Cart, Dish, DishInput, Line, Order, PlanId, PriceChange, Role, State, Status } from './types'
 
-export const TABLES = 12
 export const MAX_OPEN_ORDERS = 15
 export const MAX_NOTE = 160
+export const MAX_TABLES = 60
+export const MAX_PRICE = 9999
+export const PLANS: { id: PlanId; name: string; limit: number; price: number }[] = [
+  { id: 'starter', name: 'Starter', limit: 1000, price: 0 },
+  { id: 'growth', name: 'Growth', limit: 2000, price: 3000 },
+  { id: 'unlimited', name: 'Unlimited', limit: Infinity, price: 5000 },
+]
 export const STATUS = ['Received', 'Preparing', 'Ready', 'Served'] as const
 
 /** A rule was broken. The message is written for the person using the screen. */
@@ -14,7 +21,11 @@ const ALLOWED: Record<Role, Action['type'][]> = {
   guest: ['place', 'call'],
   waiter: ['place', 'resolveCall', 'advance', 'cancel'],
   kitchen: ['advance', 'resolveCall'],
-  owner: ['resolveCall', 'cancel', 'settle', 'soldOut', 'price', 'reset', 'sample'],
+  owner: [
+    'resolveCall', 'cancel', 'settle', 'soldOut', 'dishAdd', 'dishEdit', 'dishRemove', 'bulkPrice', 'undoPrices',
+    'settings', 'ownerPin', 'staffSave', 'staffRemove', 'planRequest', 'reset', 'sample', 'restore',
+  ],
+  admin: ['planActivate'],
 }
 
 export const emptyState = (): State => ({
@@ -24,15 +35,63 @@ export const emptyState = (): State => ({
   bills: [],
   nextOrder: 101,
   nextBill: 1,
+  nextDish: seedMenu().length,
   sessions: {},
+  settings: {
+    qrOrdering: false,
+    tables: 12,
+    taxPercent: 0,
+    address: 'Vasai-Virar',
+    phone: '',
+    gstin: '',
+    upiId: '',
+    receiptNote: 'Thank you. Please visit again.',
+  },
+  staff: [],
+  ownerPin: '',
+  plan: 'starter',
+  daily: { day: 0, count: 0 },
+  demo: false,
 })
+
+/** Fill in anything missing from data saved by an older version or read from a backup file. */
+export function normalize(saved: Partial<State>): State {
+  const base = emptyState()
+  const menu = saved.menu ?? base.menu
+  return {
+    ...base,
+    ...saved,
+    menu,
+    nextDish: Math.max(saved.nextDish ?? 0, ...menu.map((d) => d.id + 1)),
+    settings: { ...base.settings, ...saved.settings },
+    bills: (saved.bills ?? []).map((b) => ({ ...b, subtotal: b.subtotal ?? b.amount, discount: b.discount ?? 0, tax: b.tax ?? 0 })),
+  }
+}
 
 export const linesTotal = (lines: Line[]) => lines.reduce((n, l) => n + l.price * l.qty, 0)
 export const ordersTotal = (orders: Order[]) => orders.reduce((n, o) => n + linesTotal(o.lines), 0)
 export const lineCount = (lines: Line[]) => lines.reduce((n, l) => n + l.qty, 0)
 export const cartLines = (menu: Dish[], cart: Cart): Line[] =>
   menu.filter((d) => cart[d.id]).map((d) => ({ dishId: d.id, name: d.name, price: d.price, qty: cart[d.id] }))
-export const isTable = (t: number) => Number.isInteger(t) && t >= 1 && t <= TABLES
+export const isTable = (s: State, t: number) => Number.isInteger(t) && t >= 1 && t <= s.settings.tables
+export const tableList = (s: State) => Array.from({ length: s.settings.tables }, (_, i) => i + 1)
+export const planOf = (s: State) => PLANS.find((p) => p.id === s.plan)!
+export const ordersToday = (s: State, now: number) => (s.daily.day === dayOf(now) ? s.daily.count : 0)
+
+export function billTotals(subtotal: number, discount: number, taxPercent: number) {
+  const tax = Math.round(((subtotal - discount) * taxPercent) / 100)
+  return { subtotal, discount, tax, amount: subtotal - discount + tax }
+}
+
+/** Dishes with new prices. The screen previews exactly what the action will save. */
+export function changePrices(menu: Dish[], { direction, unit, value, category }: PriceChange): Dish[] {
+  const sign = direction === 'less' ? -1 : 1
+  return menu.map((d) =>
+    category !== 'All' && d.category !== category
+      ? d
+      : { ...d, price: d.price + sign * (unit === 'percent' ? Math.round((d.price * value) / 100) : value) },
+  )
+}
 export const sessionOf = (s: State, table: number) => s.sessions[table] ?? 0
 
 /** Merge the same dish at the same price across orders, for one clean bill. */
@@ -50,6 +109,14 @@ const fail = (message: string): never => {
   throw new RuleError(message)
 }
 
+function checkDish(s: State, d: DishInput, id?: number): DishInput {
+  const name = d.name.trim()
+  if (!name || name.length > 60) fail('Enter a dish name of up to 60 characters.')
+  if (s.menu.some((x) => x.id !== id && x.name.toLowerCase() === name.toLowerCase())) fail(`${name} is already on the menu.`)
+  if (!Number.isInteger(d.price) || d.price < 1 || d.price > MAX_PRICE) fail('Enter a price from ₹1 to ₹9,999, without paise.')
+  return { name, price: d.price, veg: d.veg, category: d.category }
+}
+
 /** The only place state changes. Pure: returns a new state or throws RuleError. */
 export function apply(s: State, role: Role, a: Action, now: number): State {
   if (!ALLOWED[role].includes(a.type)) fail('This screen cannot do that.')
@@ -57,7 +124,8 @@ export function apply(s: State, role: Role, a: Action, now: number): State {
 
   switch (a.type) {
     case 'place': {
-      if (!isTable(a.table)) fail('Unknown table. Scan the table QR again.')
+      if (!isTable(s, a.table)) fail('Unknown table. Please ask a waiter.')
+      if (role === 'guest' && !s.settings.qrOrdering) fail('Phone ordering is off. Please order with a waiter.')
       // A retry of an order that already went through is a success, not a second order.
       if (s.orders.some((o) => o.id === a.id) || s.bills.some((b) => b.orders.some((o) => o.id === a.id))) return s
       if (a.session !== sessionOf(s, a.table)) fail('This table’s bill was closed. Start a new order.')
@@ -73,6 +141,13 @@ export function apply(s: State, role: Role, a: Action, now: number): State {
       if (linesTotal(lines) !== a.total) fail('A price just changed. Check the new total and send again.')
       if (s.orders.filter((o) => o.table === a.table).length >= MAX_OPEN_ORDERS)
         fail('This table has too many open orders. Please ask the counter.')
+      const count = ordersToday(s, now) + 1
+      if (count > planOf(s).limit)
+        fail(
+          role === 'guest'
+            ? 'We cannot take more orders in the app today. Please ask the counter.'
+            : 'Today’s order limit is reached. The owner can upgrade in Settings, Subscription.',
+        )
       const placed: Order = {
         id: a.id,
         no: s.nextOrder,
@@ -80,13 +155,15 @@ export function apply(s: State, role: Role, a: Action, now: number): State {
         lines,
         note: a.note.trim(),
         source: role === 'waiter' ? 'Waiter' : 'Customer',
+        ...(role === 'waiter' && a.by ? { by: a.by } : {}),
         status: 0,
         placedAt: now,
       }
-      return { ...s, orders: [...s.orders, placed], nextOrder: s.nextOrder + 1 }
+      return { ...s, orders: [...s.orders, placed], nextOrder: s.nextOrder + 1, daily: { day: dayOf(now), count } }
     }
     case 'call': {
-      if (!isTable(a.table)) fail('Unknown table. Scan the table QR again.')
+      if (!isTable(s, a.table)) fail('Unknown table. Please ask a waiter.')
+      if (role === 'guest' && !s.settings.qrOrdering) fail('Phone ordering is off. Please order with a waiter.')
       if (s.calls.some((c) => c.table === a.table && c.kind === a.kind)) return s
       return { ...s, calls: [...s.calls, { id: a.id, table: a.table, kind: a.kind, at: now }] }
     }
@@ -108,12 +185,16 @@ export function apply(s: State, role: Role, a: Action, now: number): State {
       if (!group.length) fail('This table has no open bill.')
       if (group.some((o) => o.status !== 3)) fail('Some orders are not served yet.')
       if (group.map((o) => o.id).join() !== a.orderIds.join()) fail('The bill changed. Check the new total first.')
+      const subtotal = ordersTotal(group)
+      if (!Number.isInteger(a.discount) || a.discount < 0 || a.discount > subtotal) fail('The discount cannot be more than the bill.')
+      const totals = billTotals(subtotal, a.discount, s.settings.taxPercent)
+      if (totals.amount !== a.total) fail('The bill changed. Check the new total first.')
       const bill = {
         id: a.id,
         no: s.nextBill,
         table: a.table,
         orders: group,
-        amount: ordersTotal(group),
+        ...totals,
         method: a.method,
         paidAt: now,
       }
@@ -128,15 +209,64 @@ export function apply(s: State, role: Role, a: Action, now: number): State {
     }
     case 'soldOut':
       return { ...s, menu: s.menu.map((d) => (d.id === a.dishId ? { ...d, soldOut: a.value } : d)) }
-    case 'price':
-      if (!Number.isInteger(a.value) || a.value < 1 || a.value > 9999) fail('Enter a price from ₹1 to ₹9,999.')
-      return { ...s, menu: s.menu.map((d) => (d.id === a.dishId ? { ...d, price: a.value } : d)) }
+    case 'dishAdd':
+      return {
+        ...s,
+        menu: [...s.menu, { ...checkDish(s, a.dish), id: s.nextDish, soldOut: false }],
+        nextDish: s.nextDish + 1,
+      }
+    case 'dishEdit': {
+      const dish = checkDish(s, a.dish, a.dishId)
+      return { ...s, menu: s.menu.map((d) => (d.id === a.dishId ? { ...d, ...dish } : d)) }
+    }
+    case 'dishRemove':
+      return { ...s, menu: s.menu.filter((d) => d.id !== a.dishId) }
+    case 'bulkPrice': {
+      const { value, unit } = a.change
+      if (!Number.isInteger(value) || value < 1 || (unit === 'percent' && value > 90)) fail('Enter a whole number, up to 90%.')
+      const menu = changePrices(s.menu, a.change)
+      const bad = menu.find((d) => d.price < 1 || d.price > MAX_PRICE)
+      if (bad) fail(`${bad.name} would become ${money(bad.price)}. Use a percentage or pick one category.`)
+      return { ...s, menu, undoPrices: Object.fromEntries(s.menu.map((d) => [d.id, d.price])) }
+    }
+    case 'undoPrices':
+      return { ...s, menu: s.menu.map((d) => ({ ...d, price: s.undoPrices?.[d.id] ?? d.price })), undoPrices: undefined }
+    case 'settings': {
+      const next = { ...s.settings, ...a.patch }
+      if (!Number.isInteger(next.tables) || next.tables < 1 || next.tables > MAX_TABLES) fail(`Choose 1 to ${MAX_TABLES} tables.`)
+      const open = s.orders.find((o) => o.table > next.tables)
+      if (open) fail(`Table ${open.table} still has an open bill.`)
+      if (!(next.taxPercent >= 0 && next.taxPercent <= 28)) fail('Enter a tax rate from 0 to 28%.')
+      if (next.upiId && !/^[\w.-]+@[\w.-]+$/.test(next.upiId)) fail('Enter a UPI ID like name@bank.')
+      return { ...s, settings: next, calls: s.calls.filter((c) => c.table <= next.tables) }
+    }
+    case 'ownerPin':
+      return { ...s, ownerPin: a.pin || fail('Choose a PIN.') }
+    case 'staffSave': {
+      const name = a.staff.name.trim()
+      if (!name || name.length > 30) fail('Enter a name of up to 30 characters.')
+      if (!a.staff.pin) fail('Choose a PIN.')
+      if (s.staff.some((x) => x.id !== a.staff.id && x.name.toLowerCase() === name.toLowerCase())) fail(`${name} is already in the list.`)
+      const staff = { ...a.staff, name }
+      return { ...s, staff: s.staff.some((x) => x.id === staff.id) ? s.staff.map((x) => (x.id === staff.id ? staff : x)) : [...s.staff, staff] }
+    }
+    case 'staffRemove':
+      return { ...s, staff: s.staff.filter((x) => x.id !== a.id) }
+    case 'planRequest':
+      return { ...s, planRequest: a.plan }
+    case 'planActivate':
+      return { ...s, plan: a.plan, planRequest: undefined }
+    case 'restore':
+      return normalize(a.state)
     case 'reset':
     case 'sample': {
-      const next = a.type === 'reset' ? emptyState() : sampleState(emptyState(), now)
-      // Carry sessions forward so carts left open in other tabs are refused.
-      const sessions = Object.fromEntries(Array.from({ length: TABLES }, (_, i) => [i + 1, sessionOf(s, i + 1) + 1]))
-      return { ...next, sessions }
+      if (a.type === 'sample' && !s.demo && (s.orders.length || s.bills.length))
+        fail('There are real orders here. Demo data only loads into an empty app.')
+      const blank = emptyState()
+      // Menu, staff, plan and settings stay. Sessions move on so carts left open in other tabs are refused.
+      const sessions = Object.fromEntries(Array.from({ length: MAX_TABLES }, (_, i) => [i + 1, sessionOf(s, i + 1) + 1]))
+      const cleared = { ...s, orders: [], calls: [], bills: [], nextOrder: 101, nextBill: 1, daily: blank.daily, demo: false, sessions }
+      return a.type === 'reset' ? cleared : sampleState(cleared, now)
     }
   }
 }

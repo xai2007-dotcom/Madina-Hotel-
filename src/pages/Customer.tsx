@@ -1,6 +1,6 @@
 import { BellRing, ReceiptText, ShoppingBag, Utensils } from 'lucide-react'
 import { useState } from 'react'
-import { lineCount, ordersTotal, STATUS } from '../lib/engine'
+import { billTotals, lineCount, ordersTotal, STATUS } from '../lib/engine'
 import { money, plural } from '../lib/format'
 import { useHotel } from '../lib/store'
 import type { CallKind, Order } from '../lib/types'
@@ -31,11 +31,12 @@ const Progress = ({ order }: { order: Order }) => (
 )
 
 export function Customer({ table }: { table: number }) {
-  const { menu, orders } = useHotel()
+  const { menu, orders, settings } = useHotel()
   const [tab, setTab] = useState<'menu' | 'orders'>('menu')
   const [open, setOpen] = useState(false)
   const d = useDraft(table, 'guest')
   const mine = orders.filter((o) => o.table === table)
+  const bill = billTotals(ordersTotal(mine), 0, settings.taxPercent)
   const go = (t: typeof tab) => {
     setTab(t)
     setOpen(false)
@@ -43,7 +44,7 @@ export function Customer({ table }: { table: number }) {
   }
   return (
     <>
-      <Header sub="Vasai-Virar">
+      <Header sub={settings.address}>
         <div className="tablebadge" aria-label={`Table ${table}`}>
           <small>Table</small>
           {table}
@@ -89,9 +90,10 @@ export function Customer({ table }: { table: number }) {
                   </Ticket>
                 ))}
                 <div className="card">
+                  {bill.tax > 0 && <div className="row muted"><span>Tax {settings.taxPercent}%</span><span>{money(bill.tax)}</span></div>}
                   <div className="row total">
                     <span>{plural(lineCount(mine.flatMap((o) => o.lines)), 'item')}</span>
-                    <b>{money(ordersTotal(mine))}</b>
+                    <b>{money(bill.amount)}</b>
                   </div>
                   <p className="muted">Pay at the counter.</p>
                   <div className="row">

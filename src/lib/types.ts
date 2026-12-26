@@ -1,4 +1,5 @@
-export type Role = 'guest' | 'waiter' | 'kitchen' | 'owner'
+/** admin is the app provider, not hotel staff. It only turns plans on. */
+export type Role = 'guest' | 'waiter' | 'kitchen' | 'owner' | 'admin'
 export type Category = 'Main course' | 'Rice & Biryani' | 'Breads'
 export type PayMethod = 'Cash' | 'UPI' | 'Card'
 export type CallKind = 'Waiter' | 'Bill'
@@ -28,6 +29,8 @@ export interface Order {
   lines: Line[]
   note: string
   source: 'Customer' | 'Waiter'
+  /** Name of the waiter who sent it. */
+  by?: string
   status: Status
   placedAt: number
 }
@@ -42,10 +45,34 @@ export interface Bill {
   no: number
   table: number
   orders: Order[]
+  subtotal: number
+  discount: number
+  tax: number
+  /** What was collected: subtotal - discount + tax. */
   amount: number
   method: PayMethod
   paidAt: number
 }
+export interface Staff {
+  id: string
+  name: string
+  role: 'waiter' | 'kitchen'
+  /** Hashed, see session.ts. */
+  pin: string
+  active: boolean
+}
+export interface Settings {
+  /** Customers can order from their own phone. */
+  qrOrdering: boolean
+  tables: number
+  taxPercent: number
+  address: string
+  phone: string
+  gstin: string
+  upiId: string
+  receiptNote: string
+}
+export type PlanId = 'starter' | 'growth' | 'unlimited'
 export interface State {
   menu: Dish[]
   orders: Order[]
@@ -53,19 +80,50 @@ export interface State {
   bills: Bill[]
   nextOrder: number
   nextBill: number
+  nextDish: number
   /** Goes up when a table's bill is closed, so an old cart cannot land on the next guests. */
   sessions: Record<number, number>
+  settings: Settings
+  staff: Staff[]
+  ownerPin: string
+  plan: PlanId
+  planRequest?: PlanId
+  /** Orders placed on one Indian calendar day, for the plan limit. */
+  daily: { day: number; count: number }
+  /** Prices before the last change to many dishes at once. */
+  undoPrices?: Record<number, number>
+  /** The orders and bills are made up. */
+  demo: boolean
 }
 export type Cart = Record<number, number>
+export type DishInput = Pick<Dish, 'name' | 'price' | 'veg' | 'category'>
 
 export type Action =
-  | { type: 'place'; id: string; table: number; cart: Cart; note: string; session: number; total: number }
+  | { type: 'place'; id: string; table: number; cart: Cart; note: string; session: number; total: number; by?: string }
   | { type: 'call'; id: string; table: number; kind: CallKind }
   | { type: 'resolveCall'; id: string }
   | { type: 'advance'; id: string; from: Status }
   | { type: 'cancel'; id: string }
-  | { type: 'settle'; id: string; table: number; orderIds: string[]; method: PayMethod }
+  | { type: 'settle'; id: string; table: number; orderIds: string[]; method: PayMethod; discount: number; total: number }
   | { type: 'soldOut'; dishId: number; value: boolean }
-  | { type: 'price'; dishId: number; value: number }
+  | { type: 'dishAdd'; dish: DishInput }
+  | { type: 'dishEdit'; dishId: number; dish: DishInput }
+  | { type: 'dishRemove'; dishId: number }
+  | { type: 'bulkPrice'; change: PriceChange }
+  | { type: 'undoPrices' }
+  | { type: 'settings'; patch: Partial<Settings> }
+  | { type: 'ownerPin'; pin: string }
+  | { type: 'staffSave'; staff: Staff }
+  | { type: 'staffRemove'; id: string }
+  | { type: 'planRequest'; plan?: PlanId }
+  | { type: 'planActivate'; plan: PlanId }
   | { type: 'reset' }
   | { type: 'sample' }
+  | { type: 'restore'; state: State }
+
+export interface PriceChange {
+  direction: 'less' | 'more'
+  unit: 'percent' | 'rupees'
+  value: number
+  category: Category | 'All'
+}

@@ -14,13 +14,15 @@ export interface Draft {
 }
 
 /** Cart state for one table. The order id is kept until the cart changes, so a retry cannot order twice. */
-export function useDraft(table: number, role: 'guest' | 'waiter') {
+export function useDraft(table: number, role: 'guest' | 'waiter', by?: string) {
   const hotel = useHotel()
   const session = sessionOf(hotel, table)
   const [draft, setDraft] = useState<Draft>({ cart: {}, note: '', session })
   const id = useRef('')
   const { act, busy } = useAct(role)
   const lines = cartLines(hotel.menu, draft.cart)
+  // Dishes the owner removed meanwhile drop out of the cart.
+  const cart = Object.fromEntries(lines.map((l) => [l.dishId, l.qty]))
   const total = linesTotal(lines)
   const closed = lines.length > 0 && draft.session !== session
   const clear = () => {
@@ -35,7 +37,7 @@ export function useDraft(table: number, role: 'guest' | 'waiter') {
     closed,
     clear,
     count: lineCount(lines),
-    soldOut: lines.some((l) => hotel.menu[l.dishId].soldOut),
+    soldOut: hotel.menu.some((d) => d.soldOut && cart[d.id]),
     setCart(cart: Cart) {
       id.current = ''
       setDraft((d) => ({ ...d, cart, session: Object.keys(d.cart).length ? d.session : session }))
@@ -47,7 +49,7 @@ export function useDraft(table: number, role: 'guest' | 'waiter') {
     async send() {
       id.current ||= crypto.randomUUID()
       const ok = await act(
-        { type: 'place', id: id.current, table, total, ...draft },
+        { type: 'place', id: id.current, table, total, ...draft, cart, by },
         `Order sent to the kitchen for table ${table}.`,
       )
       if (ok) clear()
@@ -63,6 +65,7 @@ export function CartPanel({ d, already = 0, label, onSent }: {
   onSent: () => void
 }) {
   const { menu } = useHotel()
+  const dish = (id: number) => menu.find((x) => x.id === id)!
   if (!d.lines.length) return <p className="empty">Nothing here yet. Add dishes from the menu.</p>
   return (
     <>
@@ -71,9 +74,9 @@ export function CartPanel({ d, already = 0, label, onSent }: {
           <li className="dish" key={l.dishId}>
             <div className="grow">
               <b>{l.name}</b>
-              <span>{menu[l.dishId].soldOut ? 'Sold out. Please remove.' : money(l.price * l.qty)}</span>
+              <span>{dish(l.dishId).soldOut ? 'Sold out. Please remove.' : money(l.price * l.qty)}</span>
             </div>
-            <Stepper dish={menu[l.dishId]} cart={d.draft.cart} setCart={d.setCart} />
+            <Stepper dish={dish(l.dishId)} cart={d.draft.cart} setCart={d.setCart} />
           </li>
         ))}
       </ul>

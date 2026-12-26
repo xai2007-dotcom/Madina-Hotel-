@@ -31,7 +31,7 @@ export function Stepper({ dish, cart, setCart }: { dish: Dish; cart: Cart; setCa
   )
 }
 
-export function MenuList({ menu, cart, setCart }: { menu: Dish[]; cart: Cart; setCart: (c: Cart) => void }) {
+export function MenuList({ menu, cart, setCart }: { menu: Dish[]; cart?: Cart; setCart?: (c: Cart) => void }) {
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState<string>('All')
   const [veg, setVeg] = useState(false)
@@ -79,7 +79,7 @@ export function MenuList({ menu, cart, setCart }: { menu: Dish[]; cart: Cart; se
                       </b>
                       <span>{money(d.price)}</span>
                     </div>
-                    <Stepper dish={d} cart={cart} setCart={setCart} />
+                    {cart && setCart ? <Stepper dish={d} cart={cart} setCart={setCart} /> : d.soldOut && <span className="muted">Sold out</span>}
                   </li>
                 ))}
               </ul>

@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { apply, emptyState, RuleError } from './engine'
+import { apply, emptyState, normalize, RuleError } from './engine'
 import type { Action, Role, State } from './types'
 
 /**
@@ -7,6 +7,8 @@ import type { Action, Role, State } from './types'
  * object with this shape and swap the `store` export below; no screen changes.
  */
 export interface Store {
+  /** True once every phone and screen sees the same orders. */
+  shared: boolean
   get(): State
   subscribe(listener: () => void): () => void
   send(role: Role, action: Action): Promise<void>
@@ -14,13 +16,17 @@ export interface Store {
 
 const KEY = 'madina-hotel:v1'
 
-/** Demo backend: data stays in this browser and syncs between its tabs only. */
+/** On-device backend: data stays in this browser and syncs between its tabs only. */
 function browserStore(): Store {
   const listeners = new Set<() => void>()
   const read = (): State => {
     try {
       const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null')
-      if (saved && Array.isArray(saved.orders) && Array.isArray(saved.menu)) return saved
+      if (saved && Array.isArray(saved.orders) && Array.isArray(saved.menu)) {
+        const next = normalize(saved)
+        // The first version only ever held trial orders.
+        return saved.settings ? next : { ...next, demo: next.orders.length + next.bills.length > 0 }
+      }
     } catch {
       // Unreadable or blocked storage: start clean.
     }
@@ -39,6 +45,7 @@ function browserStore(): Store {
     navigator.locks ? navigator.locks.request(KEY, async () => work()) : Promise.resolve().then(work)
 
   return {
+    shared: false,
     get: () => state,
     subscribe(listener) {
       listeners.add(listener)

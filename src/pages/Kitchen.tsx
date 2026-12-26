@@ -2,7 +2,8 @@ import { Volume2, VolumeX } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useHotel } from '../lib/store'
 import type { Order, Status } from '../lib/types'
-import { Calls, Header, useAct, useNow } from '../ui/common'
+import { Calls, useAct, useNow } from '../ui/common'
+import { StaffBar } from '../ui/Gate'
 
 const COLUMNS: { status: Status; title: string; button: string; empty: string }[] = [
   { status: 0, title: 'New', button: 'Start preparing', empty: 'No new orders' },
@@ -47,11 +48,11 @@ export function Kitchen() {
   }
   return (
     <div className="kitchen">
-      <Header sub="Kitchen">
+      <StaffBar section="kitchen">
         <button className="ghost" aria-pressed={!!audio} onClick={toggle}>
-          {audio ? <Volume2 size={20} /> : <VolumeX size={20} />} {audio ? 'Sound on' : 'Turn on sound'}
+          {audio ? <Volume2 size={20} /> : <VolumeX size={20} />} {audio ? 'Sound on' : 'Sound off'}
         </button>
-      </Header>
+      </StaffBar>
       <main className="wrap wide">
         <Calls role="kitchen" />
         <h1 className="sr">Kitchen orders</h1>

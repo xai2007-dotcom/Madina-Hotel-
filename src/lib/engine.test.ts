@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { apply, emptyState, mergeLines, ordersTotal, TABLES } from './engine'
+import { apply, emptyState as fresh, mergeLines, normalize, ordersTotal, ordersToday } from './engine'
 import { dayOf } from './format'
 import type { Action, Role, State, Status } from './types'
 
+const emptyState = (): State => ({ ...fresh(), settings: { ...fresh().settings, qrOrdering: true } })
 const NOW = Date.UTC(2026, 11, 26, 12)
 const run = (s: State, role: Role, a: Action) => apply(s, role, a, NOW)
 const place = (id: string, cart: Record<number, number>, total: number, extra = {}): Action => ({
@@ -10,7 +11,12 @@ const place = (id: string, cart: Record<number, number>, total: number, extra = 
 })
 const serve = (s: State, id: string) =>
   ([0, 1, 2] as Status[]).reduce((n, from) => run(n, from === 2 ? 'waiter' : 'kitchen', { type: 'advance', id, from }), s)
-const settle = (orderIds: string[]): Action => ({ type: 'settle', id: 'bill', table: 7, orderIds, method: 'UPI' })
+const settle = (orderIds: string[], total = 210, discount = 0): Action => ({
+  type: 'settle', id: 'bill', table: 7, orderIds, method: 'UPI', total, discount,
+})
+const price = (dishId: number, value: number): Action => ({
+  type: 'dishEdit', dishId, dish: { ...fresh().menu[dishId], price: value },
+})
 
 describe('table 7 walkthrough from the blueprint', () => {
   it('goes from two orders to one ₹280 bill', () => {
@@ -18,9 +24,9 @@ describe('table 7 walkthrough from the blueprint', () => {
     s = run(s, 'waiter', place('b', { 2: 2 }, 70))
     expect(s.orders.map((o) => [o.no, o.source])).toEqual([[101, 'Customer'], [102, 'Waiter']])
     expect(ordersTotal(s.orders)).toBe(280)
-    expect(() => run(s, 'owner', settle(['a', 'b']))).toThrow('not served')
+    expect(() => run(s, 'owner', settle(['a', 'b'], 280))).toThrow('not served')
     s = serve(serve(s, 'a'), 'b')
-    s = run(s, 'owner', settle(['a', 'b']))
+    s = run(s, 'owner', settle(['a', 'b'], 280))
     expect(s.orders).toEqual([])
     expect(s.bills[0]).toMatchObject({ no: 1, amount: 280, method: 'UPI', table: 7 })
   })
@@ -42,11 +48,11 @@ describe('placing orders', () => {
   it('refuses sold-out dishes, changed prices and bad input', () => {
     const s = emptyState()
     expect(() => run(run(s, 'owner', { type: 'soldOut', dishId: 0, value: true }), 'guest', place('a', { 0: 1 }, 210))).toThrow('sold out')
-    expect(() => run(run(s, 'owner', { type: 'price', dishId: 0, value: 220 }), 'guest', place('a', { 0: 1 }, 210))).toThrow('price')
+    expect(() => run(run(s, 'owner', price(0, 220)), 'guest', place('a', { 0: 1 }, 210))).toThrow('price')
     for (const qty of [0, -1, 1.5, 100]) expect(() => run(s, 'guest', place('a', { 0: qty }, 210 * qty))).toThrow('quantity')
     expect(() => run(s, 'guest', place('a', {}, 0))).toThrow('empty')
     expect(() => run(s, 'guest', place('a', { 999: 1 }, 0))).toThrow('menu')
-    expect(() => run(s, 'guest', place('a', { 0: 1 }, 210, { table: TABLES + 1 }))).toThrow('table')
+    expect(() => run(s, 'guest', place('a', { 0: 1 }, 210, { table: 13 }))).toThrow('table')
   })
   it('caps open orders per table', () => {
     let s = emptyState()
@@ -72,7 +78,7 @@ describe('staff actions', () => {
     expect(() => run(s, 'owner', settle(['a']))).toThrow('changed')
   })
   it('keeps old prices on existing orders', () => {
-    const s = run(one, 'owner', { type: 'price', dishId: 0, value: 999 })
+    const s = run(one, 'owner', price(0, 999))
     expect(ordersTotal(s.orders)).toBe(210)
   })
   it('limits each role to its own actions', () => {
@@ -104,4 +110,109 @@ it('reset and sample invalidate carts open in other tabs', () => {
 
 it('counts days in Indian time', () => {
   expect(dayOf(Date.UTC(2026, 11, 26, 18, 30))).toBe(dayOf(Date.UTC(2026, 11, 26, 18, 29)) + 1)
+})
+
+describe('phone ordering switch', () => {
+  it('is off to begin with and stops guests, not waiters', () => {
+    expect(() => run(fresh(), 'guest', place('a', { 0: 1 }, 210))).toThrow('off')
+    expect(() => run(fresh(), 'guest', { type: 'call', id: '1', table: 7, kind: 'Bill' })).toThrow('off')
+    expect(run(fresh(), 'waiter', place('a', { 0: 1 }, 210, { by: 'Asha' })).orders[0].by).toBe('Asha')
+  })
+})
+
+describe('daily order limit', () => {
+  const at = (count: number, plan: State['plan'] = 'starter') => ({ ...emptyState(), plan, daily: { day: dayOf(NOW), count } })
+  it('takes order 1,000 and refuses 1,001', () => {
+    const s = run(at(999), 'waiter', place('a', { 0: 1 }, 210))
+    expect(ordersToday(s, NOW)).toBe(1000)
+    expect(() => run(s, 'waiter', place('b', { 0: 1 }, 210))).toThrow('limit')
+    expect(run(s, 'waiter', place('a', { 0: 1 }, 210))).toBe(s)
+  })
+  it('starts again the next Indian day', () => {
+    const next = apply(at(1000), 'waiter', place('b', { 0: 1 }, 210), NOW + 86_400_000)
+    expect(next.daily.count).toBe(1)
+  })
+  it('follows the plan', () => {
+    expect(run(at(1999, 'growth'), 'waiter', place('b', { 0: 1 }, 210)).daily.count).toBe(2000)
+    expect(() => run(at(2000, 'growth'), 'waiter', place('b', { 0: 1 }, 210))).toThrow('limit')
+    expect(run(at(9000, 'unlimited'), 'waiter', place('b', { 0: 1 }, 210)).daily.count).toBe(9001)
+  })
+  it('lets the owner request a plan but not turn it on', () => {
+    const s = run(emptyState(), 'owner', { type: 'planRequest', plan: 'growth' })
+    expect(s).toMatchObject({ plan: 'starter', planRequest: 'growth' })
+    expect(() => run(s, 'owner', { type: 'planActivate', plan: 'growth' })).toThrow('cannot')
+    expect(run(s, 'admin', { type: 'planActivate', plan: 'growth' })).toMatchObject({ plan: 'growth', planRequest: undefined })
+  })
+})
+
+describe('changing many prices', () => {
+  const bulk = (change: object): Action => ({
+    type: 'bulkPrice', change: { direction: 'less', unit: 'percent', value: 20, category: 'All', ...change },
+  })
+  it('takes 20% off everything and can be undone', () => {
+    const s = run(emptyState(), 'owner', bulk({}))
+    expect([s.menu[0].price, s.menu[2].price, s.menu[22].price]).toEqual([168, 28, 16])
+    expect(run(s, 'owner', { type: 'undoPrices' }).menu).toEqual(fresh().menu)
+  })
+  it('changes one category by an amount', () => {
+    const s = run(emptyState(), 'owner', bulk({ unit: 'rupees', value: 10, direction: 'more', category: 'Breads' }))
+    expect([s.menu[0].price, s.menu[2].price]).toEqual([210, 45])
+  })
+  it('refuses prices below one rupee', () => {
+    expect(() => run(emptyState(), 'owner', bulk({ unit: 'rupees', value: 20 }))).toThrow('would become')
+    for (const value of [0, -5, 1.5, 91]) expect(() => run(emptyState(), 'owner', bulk({ value }))).toThrow('whole number')
+  })
+})
+
+describe('menu editing', () => {
+  const dish = { name: 'Masala Chai', price: 15, veg: true, category: 'Breads' as const }
+  it('never reuses the id of a removed dish', () => {
+    let s = run(emptyState(), 'owner', { type: 'dishAdd', dish })
+    const { id } = s.menu.at(-1)!
+    s = run(s, 'owner', { type: 'dishRemove', dishId: id })
+    expect(() => run(s, 'guest', place('a', { [id]: 1 }, 15))).toThrow('menu')
+    s = run(s, 'owner', { type: 'dishAdd', dish })
+    expect(s.menu.at(-1)!.id).toBe(id + 1)
+    expect(normalize({ menu: s.menu }).nextDish).toBe(id + 2)
+  })
+  it('refuses duplicates and bad prices', () => {
+    expect(() => run(emptyState(), 'owner', { type: 'dishAdd', dish: { ...dish, name: 'mutton handi' } })).toThrow('already')
+    expect(() => run(emptyState(), 'owner', { type: 'dishAdd', dish: { ...dish, price: 0 } })).toThrow('price')
+  })
+})
+
+describe('bill totals', () => {
+  const s = serve(run(emptyState(), 'guest', place('a', { 0: 1 }, 210)), 'a')
+  it('takes the discount first, then adds tax', () => {
+    const taxed = run(s, 'owner', { type: 'settings', patch: { taxPercent: 5 } })
+    expect(run(taxed, 'owner', settle(['a'], 210, 10)).bills[0]).toMatchObject({ subtotal: 210, discount: 10, tax: 10, amount: 210 })
+    expect(() => run(taxed, 'owner', settle(['a'], 210))).toThrow('changed')
+  })
+  it('refuses a discount above the bill', () => {
+    expect(() => run(s, 'owner', settle(['a'], -10, 220))).toThrow('discount')
+  })
+})
+
+describe('settings and data', () => {
+  it('will not remove a table that has an open bill', () => {
+    const s = run(emptyState(), 'guest', place('a', { 0: 1 }, 210))
+    expect(() => run(s, 'owner', { type: 'settings', patch: { tables: 6 } })).toThrow('Table 7')
+  })
+  it('keeps menu, staff and plan when orders are cleared', () => {
+    let s = run(emptyState(), 'owner', price(0, 250))
+    s = run(s, 'owner', { type: 'staffSave', staff: { id: 'x', name: 'Asha', role: 'waiter', pin: 'h', active: true } })
+    s = run(run(s, 'owner', { type: 'sample' }), 'owner', { type: 'reset' })
+    expect(s).toMatchObject({ demo: false, bills: [], orders: [], daily: { count: 0 } })
+    expect([s.menu[0].price, s.staff.length]).toEqual([250, 1])
+  })
+  it('never loads demo data over real orders', () => {
+    const s = run(emptyState(), 'guest', place('a', { 0: 1 }, 210))
+    expect(() => run(s, 'owner', { type: 'sample' })).toThrow('real orders')
+  })
+  it('opens data saved by the first version', () => {
+    const { settings: _s, staff: _t, daily: _d, nextDish: _n, plan: _p, ...old } = fresh()
+    const s = normalize({ ...old, bills: [{ id: 'b', no: 1, table: 1, orders: [], amount: 90, method: 'Cash', paidAt: NOW } as never] })
+    expect(s).toMatchObject({ plan: 'starter', nextDish: 42, settings: { tables: 12 } })
+    expect(s.bills[0]).toMatchObject({ subtotal: 90, discount: 0, tax: 0 })
+  })
 })

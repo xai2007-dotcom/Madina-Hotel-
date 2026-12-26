@@ -1,13 +1,15 @@
 import { Printer } from 'lucide-react'
-import QRCode from 'qrcode'
-import { useState, type ReactNode } from 'react'
-import { linesTotal, mergeLines, ordersTotal, sessionOf, TABLES } from '../lib/engine'
+import { useState } from 'react'
+import { billTotals, linesTotal, mergeLines, ordersTotal, sessionOf, tableList } from '../lib/engine'
 import { dateTime, dayLabel, dayOf, money, plural } from '../lib/format'
 import { useHotel } from '../lib/store'
-import type { Bill, Dish, PayMethod } from '../lib/types'
-import { Calls, Header, Print, Sheet, Ticket, useAct, useNow, VegMark } from '../ui/common'
+import type { Bill, PayMethod } from '../lib/types'
+import { Calls, Print, Sheet, Ticket, useAct, useNow } from '../ui/common'
+import { StaffBar } from '../ui/Gate'
+import { Qr } from '../ui/Qr'
+import { Settings, Usage } from './Settings'
 
-const TABS = ['Overview', 'Bills', 'History', 'Menu', 'Table QR', 'Settings'] as const
+const TABS = ['Overview', 'Bills', 'History', 'Settings'] as const
 type Tab = (typeof TABS)[number]
 
 export function Owner() {
@@ -16,7 +18,7 @@ export function Owner() {
   const tables = new Set(orders.map((o) => o.table)).size
   return (
     <>
-      <Header sub="Owner" />
+      <StaffBar section="owner" />
       <nav className="tabs" aria-label="Sections">
         <div className="wrap">
           {TABS.map((t) => (
@@ -32,8 +34,6 @@ export function Owner() {
         {tab === 'Overview' && <Overview />}
         {tab === 'Bills' && <Bills />}
         {tab === 'History' && <History />}
-        {tab === 'Menu' && <MenuEditor />}
-        {tab === 'Table QR' && <TableQr />}
         {tab === 'Settings' && <Settings />}
       </main>
     </>
@@ -47,7 +47,8 @@ const PERIODS = [
 ]
 
 function Overview() {
-  const { orders, bills } = useHotel()
+  const hotel = useHotel()
+  const { orders, bills } = hotel
   const today = dayOf(useNow(60_000))
   const [period, setPeriod] = useState(PERIODS[0])
   const inPeriod = bills.filter((b) => dayOf(b.paidAt) > today - period.days)
@@ -63,6 +64,12 @@ function Overview() {
   for (const l of inPeriod.flatMap((b) => b.orders.flatMap((o) => o.lines)))
     dishes.set(l.name, (dishes.get(l.name) ?? 0) + l.qty)
   const top = [...dishes].sort((a, b) => b[1] - a[1]).slice(0, 6)
+  const waiters = new Map<string, { orders: number; amount: number }>()
+  for (const o of inPeriod.flatMap((b) => b.orders)) {
+    const name = o.by ?? (o.source === 'Customer' ? 'Customer phone' : 'Waiter')
+    const seen = waiters.get(name) ?? { orders: 0, amount: 0 }
+    waiters.set(name, { orders: seen.orders + 1, amount: seen.amount + linesTotal(o.lines) })
+  }
   const methods = (['Cash', 'UPI', 'Card'] as PayMethod[]).map((m) => ({
     m,
     amount: inPeriod.filter((b) => b.method === m).reduce((n, b) => n + b.amount, 0),
@@ -86,6 +93,7 @@ function Overview() {
         <div><dt>Average bill</dt><dd>{inPeriod.length ? money(Math.round(collected / inPeriod.length)) : '–'}</dd></div>
         <div><dt>Unpaid right now</dt><dd>{money(ordersTotal(orders))}</dd></div>
       </dl>
+      <div className="card usagebox"><Usage /></div>
       <div className="split">
         <section className="card">
           <h2>Collected, last 7 days</h2>
@@ -127,15 +135,27 @@ function Overview() {
           )}
         </section>
         <section className="card">
+          <h2>Sales by waiter</h2>
+          {waiters.size ? (
+            <ul className="lines">
+              {[...waiters].sort((a, b) => b[1].amount - a[1].amount).map(([name, w]) => (
+                <li key={name}><span>{name}<small className="muted"> {plural(w.orders, 'order')}</small></span><b>{money(w.amount)}</b></li>
+              ))}
+            </ul>
+          ) : (
+            <p className="muted">Shows once bills are closed.</p>
+          )}
+        </section>
+        <section className="card">
           <h2>Tables</h2>
           <div className="seats">
-            {Array.from({ length: TABLES }, (_, i) => {
-              const group = orders.filter((o) => o.table === i + 1)
+            {tableList(hotel).map((t) => {
+              const group = orders.filter((o) => o.table === t)
               const served = group.every((o) => o.status === 3)
               const text = !group.length ? 'Free' : served ? 'Served' : 'Dining'
               return (
-                <div key={i} className={`seat ${text}`}>
-                  <b>{i + 1}</b>
+                <div key={t} className={`seat ${text}`}>
+                  <b>{t}</b>
                   <small>{text}</small>
                 </div>
               )
@@ -199,6 +219,14 @@ function Settle({ table, onClose }: { table: number; onClose: () => void }) {
   const [method, setMethod] = useState<PayMethod>()
   const group = hotel.orders.filter((o) => o.table === table)
   const lines = mergeLines(group)
+  const { taxPercent, upiId } = hotel.settings
+  const [discountText, setDiscountText] = useState('')
+  const [discountUnit, setDiscountUnit] = useState<'₹' | '%'>('₹')
+  const subtotal = linesTotal(lines)
+  const discount = discountUnit === '%' ? Math.round((subtotal * Number(discountText)) / 100) : Number(discountText)
+  const bill = billTotals(subtotal, discount, taxPercent)
+  const valid = discount <= subtotal
+  const upi = `upi://pay?${new URLSearchParams({ pa: upiId, pn: 'Madina Hotel', am: bill.amount.toFixed(2), cu: 'INR', tn: `Table ${table}` }).toString().replaceAll('+', '%20')}`
   const gone = !group.length || session !== sessionOf(hotel, table)
   return (
     <Sheet title={`Settle table ${table}`} onClose={onClose}>
@@ -211,7 +239,17 @@ function Settle({ table, onClose }: { table: number; onClose: () => void }) {
               <li key={`${l.dishId}@${l.price}`}><span><b>{l.qty}</b> × {l.name}</span><span>{money(l.price * l.qty)}</span></li>
             ))}
           </ul>
-          <div className="row total"><span>To collect</span><b>{money(linesTotal(lines))}</b></div>
+          <div className="discount">
+            <label className="field">Discount
+              <input inputMode="numeric" placeholder="0" value={discountText} onChange={(e) => setDiscountText(e.target.value.replace(/\D/g, '').slice(0, 5))} />
+            </label>
+            <select aria-label="Discount in" value={discountUnit} onChange={(e) => setDiscountUnit(e.target.value as '₹' | '%')}>
+              <option>₹</option>
+              <option>%</option>
+            </select>
+          </div>
+          <Totals bill={bill} taxPercent={taxPercent} />
+          <div className="row total"><span>To collect</span><b>{valid ? money(bill.amount) : '–'}</b></div>
           <fieldset className="methods">
             <legend>How did they pay?</legend>
             {(['Cash', 'UPI', 'Card'] as PayMethod[]).map((m) => (
@@ -220,17 +258,25 @@ function Settle({ table, onClose }: { table: number; onClose: () => void }) {
               </label>
             ))}
           </fieldset>
+          {method === 'UPI' && valid && bill.amount > 0 && (upiId ? (
+            <div className="qr">
+              <Qr text={upi} label={`UPI payment of ${money(bill.amount)} to ${upiId}`} />
+              <p>{money(bill.amount)} to {upiId}</p>
+            </div>
+          ) : (
+            <p className="muted">Add your UPI ID in Settings to show a payment QR here.</p>
+          ))}
           <p className="muted">Check that the money has arrived first. The app only records it.</p>
           <button
             className="primary"
-            disabled={!method || busy}
+            disabled={!method || !valid || busy}
             onClick={async () => {
               const id = crypto.randomUUID()
               const orderIds = group.map((o) => o.id)
-              if (await act({ type: 'settle', id, table, orderIds, method: method! }, `Table ${table} settled.`)) onClose()
+              if (await act({ type: 'settle', id, table, orderIds, method: method!, discount, total: bill.amount }, `Table ${table} settled.`)) onClose()
             }}
           >
-            {method ? `Record ${money(linesTotal(lines))} by ${method}` : 'Choose how they paid'}
+            {!valid ? 'Discount is more than the bill' : method ? `Record ${money(bill.amount)} by ${method}` : 'Choose how they paid'}
           </button>
         </>
       )}
@@ -238,19 +284,35 @@ function Settle({ table, onClose }: { table: number; onClose: () => void }) {
   )
 }
 
+/** Subtotal, discount and tax, shown only when they change the amount. */
+function Totals({ bill, taxPercent }: { bill: Pick<Bill, 'subtotal' | 'discount' | 'tax'>; taxPercent?: number }) {
+  if (!bill.discount && !bill.tax) return null
+  return (
+    <>
+      <div className="row"><span>Subtotal</span><span>{money(bill.subtotal)}</span></div>
+      {bill.discount > 0 && <div className="row"><span>Discount</span><span>−{money(bill.discount)}</span></div>}
+      {bill.tax > 0 && <div className="row"><span>Tax{taxPercent ? ` ${taxPercent}%` : ''}</span><span>{money(bill.tax)}</span></div>}
+    </>
+  )
+}
+
 function Receipt({ bill }: { bill: Bill }) {
+  const { settings, demo } = useHotel()
   return (
     <div className="receipt">
       <h1>Madina Hotel</h1>
-      <p>Vasai-Virar</p>
+      <p>{settings.address}</p>
+      {settings.phone && <p>Phone {settings.phone}</p>}
+      {settings.gstin && <p>GSTIN {settings.gstin}</p>}
       <p>Bill {bill.no}, Table {bill.table}<br />{dateTime(bill.paidAt)}</p>
       <ul className="lines">
         {mergeLines(bill.orders).map((l) => (
           <li key={`${l.dishId}@${l.price}`}><span>{l.qty} × {l.name}</span><span>{money(l.price * l.qty)}</span></li>
         ))}
       </ul>
+      <Totals bill={bill} />
       <div className="row total"><span>Paid by {bill.method}</span><b>{money(bill.amount)}</b></div>
-      <p>Demo receipt</p>
+      <p>{demo ? 'Demo receipt' : settings.receiptNote}</p>
     </div>
   )
 }
@@ -274,144 +336,12 @@ function History() {
               <li key={`${l.dishId}@${l.price}`}><span><b>{l.qty}</b> × {l.name}</span><span>{money(l.price * l.qty)}</span></li>
             ))}
           </ul>
+          <Totals bill={b} />
           <button onClick={() => setPrinting(b)}><Printer size={18} /> Print receipt</button>
         </details>
       ))}
       {list.length > limit && <button onClick={() => setLimit(limit + 30)}>Show older bills</button>}
       {printing && <Print onDone={() => setPrinting(undefined)}><Receipt bill={printing} /></Print>}
-    </div>
-  )
-}
-
-function MenuEditor() {
-  const { menu } = useHotel()
-  const [query, setQuery] = useState('')
-  const off = menu.filter((d) => d.soldOut).length
-  return (
-    <div className="narrow">
-      <div className="row head">
-        <h1 className="page">Menu</h1>
-        <span className="muted">{off ? `${off} sold out` : 'Everything available'}</span>
-      </div>
-      <label className="search">
-        <input type="search" placeholder="Search dishes" aria-label="Search dishes" value={query} onChange={(e) => setQuery(e.target.value)} />
-      </label>
-      <ul className="dishes">
-        {menu
-          .filter((d) => d.name.toLowerCase().includes(query.trim().toLowerCase()))
-          .map((d) => <DishRow key={d.id} dish={d} />)}
-      </ul>
-    </div>
-  )
-}
-
-function DishRow({ dish }: { dish: Dish }) {
-  const { act, busy } = useAct('owner')
-  const [edit, setEdit] = useState<string>()
-  return (
-    <li className={dish.soldOut ? 'dish off' : 'dish'}>
-      <div className="grow"><b><VegMark veg={dish.veg} /> {dish.name}</b></div>
-      {edit === undefined ? (
-        <button className="quiet" aria-label={`Change price of ${dish.name}, now ${money(dish.price)}`} onClick={() => setEdit(String(dish.price))}>
-          {money(dish.price)}
-        </button>
-      ) : (
-        <form
-          className="price"
-          onSubmit={async (e) => {
-            e.preventDefault()
-            if (await act({ type: 'price', dishId: dish.id, value: Number(edit) }, `${dish.name} is now ${money(Number(edit))}.`)) setEdit(undefined)
-          }}
-        >
-          <input autoFocus inputMode="numeric" aria-label={`New price for ${dish.name}`} value={edit} onChange={(e) => setEdit(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setEdit(undefined)} />
-          <button disabled={busy}>Save</button>
-        </form>
-      )}
-      <button
-        className="switch"
-        role="switch"
-        aria-checked={!dish.soldOut}
-        aria-label={`${dish.name} available`}
-        disabled={busy}
-        onClick={() => act({ type: 'soldOut', dishId: dish.id, value: !dish.soldOut })}
-      />
-    </li>
-  )
-}
-
-const tableUrl = (t: number) => `${location.origin}${location.pathname}#/table/${t}`
-
-function Qr({ text }: { text: string }) {
-  const { modules } = QRCode.create(text, { errorCorrectionLevel: 'M' })
-  let path = ''
-  for (let y = 0; y < modules.size; y++)
-    for (let x = 0; x < modules.size; x++) if (modules.get(y, x)) path += `M${x} ${y}h1v1h-1z`
-  return (
-    <svg viewBox={`-4 -4 ${modules.size + 8} ${modules.size + 8}`} shapeRendering="crispEdges" role="img" aria-label={`QR code for ${text}`}>
-      <path fill="#fff" d={`M-4-4h${modules.size + 8}v${modules.size + 8}h-${modules.size + 8}z`} />
-      <path d={path} />
-    </svg>
-  )
-}
-
-const QrCard = ({ table }: { table: number }) => (
-  <div className="qr">
-    <h2>Madina Hotel</h2>
-    <Qr text={tableUrl(table)} />
-    <b className="big">Table {table}</b>
-    <p>Scan to see the menu and order</p>
-  </div>
-)
-
-function TableQr() {
-  const [printing, setPrinting] = useState<ReactNode>()
-  const all = Array.from({ length: TABLES }, (_, i) => i + 1)
-  const sheet = (list: number[]) => setPrinting(<div className="qrs">{list.map((t) => <QrCard key={t} table={t} />)}</div>)
-  return (
-    <>
-      <div className="row head">
-        <h1 className="page">Table QR</h1>
-        <button onClick={() => sheet(all)}><Printer size={18} /> Print all {TABLES}</button>
-      </div>
-      <p className="note">
-        Print these after the app has its final web address. In this demo a customer’s phone keeps its own orders, so
-        they will not reach the kitchen.
-      </p>
-      <div className="qrs">
-        {all.map((t) => (
-          <div className="card" key={t}>
-            <QrCard table={t} />
-            <div className="row">
-              <a href={tableUrl(t)} target="_blank" rel="noopener">Open menu</a>
-              <button aria-label={`Print QR for table ${t}`} onClick={() => sheet([t])}><Printer size={18} /> Print</button>
-            </div>
-          </div>
-        ))}
-      </div>
-      {printing && <Print onDone={() => setPrinting(undefined)}>{printing}</Print>}
-    </>
-  )
-}
-
-function Settings() {
-  const { act, busy } = useAct('owner')
-  return (
-    <div className="narrow">
-      <h1 className="page">Settings</h1>
-      <section className="card">
-        <h2>Load sample data</h2>
-        <p>Fills the app with a made-up week of bills and a few live tables. Replaces what is here now, including menu changes.</p>
-        <button disabled={busy} onClick={() => confirm('Replace everything on this device with sample data?') && act({ type: 'sample' }, 'Sample data loaded.')}>
-          Load sample data
-        </button>
-      </section>
-      <section className="card">
-        <h2>Clear everything</h2>
-        <p>Removes all orders, bills and menu changes on this device. This cannot be undone.</p>
-        <button className="danger" disabled={busy} onClick={() => confirm('Delete all orders, bills and menu changes on this device?') && act({ type: 'reset' }, 'Everything cleared.')}>
-          Clear everything
-        </button>
-      </section>
     </div>
   )
 }

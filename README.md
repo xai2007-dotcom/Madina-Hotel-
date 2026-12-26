@@ -2,17 +2,32 @@
 
 Table ordering for Madina Hotel, Vasai-Virar: 12 tables, 42 dishes, four screens in one app.
 
-| Screen | Address | What it does |
+| Screen | Address | Who | What it does |
+|---|---|---|---|
+| Waiter | `#/waiter` | Waiter PIN | Table status, take orders, mark served, cancel new orders |
+| Kitchen | `#/kitchen` | Kitchen PIN | New, Preparing and Ready columns, sound alert |
+| Owner | `#/owner` | Owner PIN | Sales, bills, history and all settings. Can also open Waiter and Kitchen |
+| Menu | `#/menu` | Anyone | Read-only menu |
+| Table | `#/table/7` | Anyone | Phone ordering, only while Table QR is on in Settings |
+
+Owner settings: menu items, one-by-one and bulk price changes, staff, subscription, tables, tax, UPI, table QR, PIN,
+backup and demo data.
+
+## Plans
+
+| Plan | Orders a day | Price |
 |---|---|---|
-| Customer | `#/table/7` | Menu, cart, order tracking, call waiter, request bill |
-| Waiter | `#/waiter` | Table status, add items, mark served, cancel new orders |
-| Kitchen | `#/kitchen` | New, Preparing and Ready columns, sound alert |
-| Owner | `#/owner` | Sales, bills and payment type, history, prices, sold-out, table QR |
+| Starter | 1,000 | Included |
+| Growth | 2,000 | ₹3,000 |
+| Unlimited | No limit | ₹5,000 |
 
-## Status: demo
+Days are counted in Indian time. The owner can only request a plan. Turning it on is the `planActivate` action of the
+`admin` role, which needs a provider screen or payment webhook on the server. Until then Settings shows test buttons.
 
-Data is saved in one browser and syncs between its tabs only. There is no staff login. Do not take real orders
-until a shared database and logins are added.
+## Status: not ready for real orders
+
+Data is saved in one browser and syncs between its tabs only. PINs are a screen lock, not security. Both need a shared
+database with server login. Setting `shared: true` on the new store hides the setup notices and plan test buttons.
 
 ## Run
 
