@@ -34,11 +34,11 @@ export function Stepper({ dish, cart, setCart }: { dish: Dish; cart: Cart; setCa
 export function MenuList({ menu, cart, setCart }: { menu: Dish[]; cart?: Cart; setCart?: (c: Cart) => void }) {
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState<string>('All')
-  const [veg, setVeg] = useState(false)
+  const [diet, setDiet] = useState<boolean>() // true is veg, false is non-veg
   const words = query.toLowerCase().split(/\s+/).filter(Boolean)
   const shown = menu.filter(
     (d) =>
-      (!veg || d.veg) &&
+      (diet === undefined || d.veg === diet) &&
       (category === 'All' || d.category === category) &&
       words.every((w) => d.name.toLowerCase().includes(w)),
   )
@@ -50,9 +50,13 @@ export function MenuList({ menu, cart, setCart }: { menu: Dish[]; cart?: Cart; s
             <Search size={20} />
             <input type="search" placeholder="Search dishes" aria-label="Search dishes" value={query} onChange={(e) => setQuery(e.target.value)} />
           </label>
-          <button className="chip" aria-pressed={veg} onClick={() => setVeg(!veg)}>
-            <VegMark veg /> Veg
-          </button>
+        </div>
+        <div className="diet">
+          {[true, false].map((veg) => (
+            <button key={String(veg)} className="chip" aria-pressed={diet === veg} onClick={() => setDiet(diet === veg ? undefined : veg)}>
+              <VegMark veg={veg} /> {veg ? 'Veg' : 'Non-veg'}
+            </button>
+          ))}
         </div>
         <div className="chips">
           {['All', ...CATEGORIES].map((c) => (
