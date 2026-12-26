@@ -1,0 +1,9 @@
+{
+  "name": "Madina Hotel",
+  "short_name": "Madina",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f6f4ec",
+  "theme_color": "#073b32",
+  "icons": [{ "src": "./logo.png", "sizes": "any", "type": "image/png" }]
+}

@@ -1,0 +1,195 @@
+import { BellRing, Check, X } from 'lucide-react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { linesTotal, RuleError, STATUS } from '../lib/engine'
+import { clock, money } from '../lib/format'
+import { store, useHotel } from '../lib/store'
+import type { Action, Order, Role } from '../lib/types'
+
+type Toast = { text: string; bad: boolean }
+let showToast: (t: Toast) => void = () => {}
+export const notify = (text: string, bad = false) => showToast({ text, bad })
+
+export function Toasts() {
+  const [toast, setToast] = useState<Toast>()
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    showToast = setToast
+  }, [])
+  useEffect(() => {
+    if (!toast) return
+    // Re-open as a popover each time, so messages also show above an open sheet.
+    if (box.current?.matches(':popover-open')) box.current.hidePopover()
+    box.current?.showPopover()
+    const id = setTimeout(() => setToast(undefined), toast.bad ? 7000 : 3500)
+    return () => clearTimeout(id)
+  }, [toast])
+  return (
+    <div ref={box} popover="manual" className="toasts" role="status" aria-live="polite">
+      {toast && (
+        <div className={toast.bad ? 'toast bad' : 'toast'}>
+          {toast.text}
+          <button className="icon" aria-label="Dismiss" onClick={() => setToast(undefined)}>
+            <X size={18} />
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Sends one action at a time for a role and reports problems. Resolves to true on success. */
+export function useAct(role: Role) {
+  const [busy, setBusy] = useState(false)
+  const lock = useRef(false)
+  const act = async (action: Action, done?: string) => {
+    if (lock.current) return false
+    lock.current = true
+    setBusy(true)
+    try {
+      await store.send(role, action)
+      if (done) notify(done)
+      return true
+    } catch (e) {
+      notify(e instanceof RuleError ? e.message : 'That did not go through. Please try again.', true)
+      return false
+    } finally {
+      lock.current = false
+      setBusy(false)
+    }
+  }
+  return { act, busy }
+}
+
+export function useNow(every = 15_000) {
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), every)
+    return () => clearInterval(id)
+  }, [every])
+  return now
+}
+
+export function Header({ sub, children }: { sub: string; children?: ReactNode }) {
+  return (
+    <header className="top">
+      <div className="wrap row">
+        <a className="brand" href="#/">
+          <img src="./logo.png" width="44" height="44" alt="" />
+          <span>
+            Madina Hotel<small>{sub}</small>
+          </span>
+        </a>
+        {children}
+      </div>
+      <p className="demo">Demo: orders stay on this device. Not for real orders yet.</p>
+    </header>
+  )
+}
+
+export const VegMark = ({ veg }: { veg: boolean }) => (
+  <span className={veg ? 'mark veg' : 'mark'} role="img" aria-label={veg ? 'Veg' : 'Non-veg'} />
+)
+
+export const StatusTag = ({ order }: { order: Order }) => (
+  <span className={`tag s${order.status}`}>{STATUS[order.status]}</span>
+)
+
+export function Ticket({ order, prices = true, children }: { order: Order; prices?: boolean; children?: ReactNode }) {
+  return (
+    <article className="ticket">
+      <div className="row">
+        <b>#{order.no}</b>
+        <span className="muted">
+          {order.source}, {clock(order.placedAt)}
+        </span>
+        <StatusTag order={order} />
+      </div>
+      <ul className="lines">
+        {order.lines.map((l) => (
+          <li key={l.dishId}>
+            <span>
+              <b>{l.qty}</b> × {l.name}
+            </span>
+            {prices && <span>{money(l.price * l.qty)}</span>}
+          </li>
+        ))}
+      </ul>
+      {order.note && <p className="note">{order.note}</p>}
+      {prices && (
+        <div className="row total">
+          <span>Order total</span>
+          <b>{money(linesTotal(order.lines))}</b>
+        </div>
+      )}
+      {children}
+    </article>
+  )
+}
+
+export function Calls({ role }: { role: 'waiter' | 'kitchen' | 'owner' }) {
+  const { calls } = useHotel()
+  const { act, busy } = useAct(role)
+  if (!calls.length) return null
+  return (
+    <section className="calls" aria-label="Table requests">
+      {calls.map((c) => (
+        <div className="call" key={c.id}>
+          <BellRing size={20} />
+          <span>
+            <b>Table {c.table}</b> {c.kind === 'Bill' ? 'wants the bill' : 'is calling a waiter'}
+            <small>{clock(c.at)}</small>
+          </span>
+          <button disabled={busy} onClick={() => act({ type: 'resolveCall', id: c.id })}>
+            <Check size={18} /> Done
+          </button>
+        </div>
+      ))}
+    </section>
+  )
+}
+
+export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const dialog = ref.current!
+    if (!dialog.open) dialog.showModal()
+  }, [])
+  return (
+    <dialog
+      ref={ref}
+      className="sheet"
+      aria-label={title}
+      onClose={onClose}
+      onClick={(e) => e.target === e.currentTarget && onClose()}
+    >
+      <div className="sheet-body">
+        <div className="row">
+          <h2>{title}</h2>
+          <button className="icon" aria-label="Close" onClick={onClose}>
+            <X />
+          </button>
+        </div>
+        {children}
+      </div>
+    </dialog>
+  )
+}
+
+/** Prints only its children, then calls onDone. */
+export function Print({ children, onDone }: { children: ReactNode; onDone: () => void }) {
+  const done = useRef(onDone)
+  done.current = onDone
+  useEffect(() => {
+    document.body.classList.add('printing')
+    const finish = () => done.current()
+    addEventListener('afterprint', finish)
+    const id = setTimeout(() => print(), 60)
+    return () => {
+      clearTimeout(id)
+      removeEventListener('afterprint', finish)
+      document.body.classList.remove('printing')
+    }
+  }, [])
+  return createPortal(<div className="print">{children}</div>, document.body)
+}

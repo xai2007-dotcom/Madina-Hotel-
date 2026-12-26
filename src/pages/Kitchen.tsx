@@ -1,0 +1,102 @@
+import { Volume2, VolumeX } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { useHotel } from '../lib/store'
+import type { Order, Status } from '../lib/types'
+import { Calls, Header, useAct, useNow } from '../ui/common'
+
+const COLUMNS: { status: Status; title: string; button: string; empty: string }[] = [
+  { status: 0, title: 'New', button: 'Start preparing', empty: 'No new orders' },
+  { status: 1, title: 'Preparing', button: 'Mark ready', empty: 'Nothing cooking' },
+  { status: 2, title: 'Ready', button: 'Mark served', empty: 'Nothing waiting' },
+]
+
+function chime(audio: AudioContext) {
+  ;[880, 1175].forEach((hz, i) => {
+    const osc = audio.createOscillator()
+    const gain = audio.createGain()
+    const at = audio.currentTime + i * 0.18
+    osc.frequency.value = hz
+    gain.gain.setValueAtTime(0.35, at)
+    gain.gain.exponentialRampToValueAtTime(0.001, at + 0.5)
+    osc.connect(gain).connect(audio.destination)
+    osc.start(at)
+    osc.stop(at + 0.5)
+  })
+}
+
+export function Kitchen() {
+  const { orders } = useHotel()
+  const now = useNow()
+  // Browsers only allow sound after a tap, so the alert has to be switched on.
+  const [audio, setAudio] = useState<AudioContext>()
+  const newest = Math.max(0, ...orders.map((o) => o.no))
+  const seen = useRef(newest)
+  useEffect(() => {
+    if (audio && newest > seen.current) chime(audio)
+    seen.current = newest
+  }, [newest, audio])
+  const toggle = () => {
+    if (audio) {
+      void audio.close()
+      setAudio(undefined)
+    } else {
+      const next = new AudioContext()
+      chime(next)
+      setAudio(next)
+    }
+  }
+  return (
+    <div className="kitchen">
+      <Header sub="Kitchen">
+        <button className="ghost" aria-pressed={!!audio} onClick={toggle}>
+          {audio ? <Volume2 size={20} /> : <VolumeX size={20} />} {audio ? 'Sound on' : 'Turn on sound'}
+        </button>
+      </Header>
+      <main className="wrap wide">
+        <Calls role="kitchen" />
+        <h1 className="sr">Kitchen orders</h1>
+        <div className="columns">
+          {COLUMNS.map((c) => {
+            const list = orders.filter((o) => o.status === c.status)
+            return (
+              <section key={c.status} className={`col s${c.status}`}>
+                <h2>
+                  {c.title} <span>{list.length}</span>
+                </h2>
+                {list.map((o) => (
+                  <Card key={o.id} order={o} button={c.button} now={now} />
+                ))}
+                {!list.length && <p className="empty">{c.empty}</p>}
+              </section>
+            )
+          })}
+        </div>
+      </main>
+    </div>
+  )
+}
+
+function Card({ order: o, button, now }: { order: Order; button: string; now: number }) {
+  const { act, busy } = useAct('kitchen')
+  const mins = Math.max(0, Math.floor((now - o.placedAt) / 60_000))
+  return (
+    <article className="kcard">
+      <div className="row">
+        <b className="big">Table {o.table}</b>
+        <span>#{o.no}</span>
+        <span className={mins >= 20 ? 'age late' : 'age'}>{mins < 1 ? 'Just now' : `${mins} min`}</span>
+      </div>
+      <ul className="lines">
+        {o.lines.map((l) => (
+          <li key={l.dishId}>
+            <span><b>{l.qty}</b> × {l.name}</span>
+          </li>
+        ))}
+      </ul>
+      {o.note && <p className="note">{o.note}</p>}
+      <button className="primary" disabled={busy} onClick={() => act({ type: 'advance', id: o.id, from: o.status })}>
+        {button}
+      </button>
+    </article>
+  )
+}
