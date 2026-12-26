@@ -29,6 +29,10 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+        env:
+          # Public values: they ship inside the website.
+          VITE_SUPABASE_URL: https://qqwzuaezcalmeffcuhdg.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_yoUafoonYfVa-64zzRxiGA_2Ee5Y93T
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
