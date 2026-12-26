@@ -1,6 +1,6 @@
 # Madina Hotel
 
-Table ordering for Madina Hotel, Vasai-Virar: 12 tables, 42 dishes, four screens in one app.
+Table ordering for Madina Hotel, Vasai West: 12 tables, 42 dishes, four screens in one app.
 
 | Screen | Address | Who | What it does |
 |---|---|---|---|

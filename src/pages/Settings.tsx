@@ -373,7 +373,7 @@ function BillSettings() {
         </label>
       </div>
       {text('upiId', 'UPI ID', 60, 'Shows a payment QR with the exact amount when you settle a bill.')}
-      {text('address', 'Address on the bill', 120)}
+      {text('address', 'Address', 160)}
       {text('phone', 'Phone on the bill', 20)}
       {text('gstin', 'GSTIN, if registered', 15)}
       {text('receiptNote', 'Message at the end of the bill', 100)}

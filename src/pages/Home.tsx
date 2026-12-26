@@ -12,7 +12,7 @@ function Pot() {
     <button className="pot" aria-label="Lift the lid" onClick={() => setTaps(taps + 1)}>
       <img src="./logo-pot.png" alt="" />
       <img key={taps} className="lid" src="./logo-lid.png" alt="" />
-      <svg className="steam" viewBox="0 0 100 60" aria-hidden="true">
+      <svg key={`steam${taps}`} className="steam" viewBox="0 0 100 60" aria-hidden="true">
         <path d="M12 58c-8-12 8-17 0-30s7-15 1-26" />
         <path d="M24 46c-7-10 7-14 0-24s6-12 1-20" />
         <path d="M76 46c-7-10 7-14 0-24s6-12 1-20" />
@@ -63,10 +63,10 @@ export function Home({ badTable }: { badTable: boolean }) {
       <div className="signboard">
         <Pot />
         <h1>
-          <span lang="mr">मदिना हॉटेल</span>
           Madina Hotel
+          <span lang="mr">मदिना हॉटेल</span>
         </h1>
-        <p>{hotel.settings.address}</p>
+        <address>{hotel.settings.address}</address>
       </div>
       <div className="wrap doors">
         {badTable && <p className="note">That table does not exist. Please ask a waiter.</p>}

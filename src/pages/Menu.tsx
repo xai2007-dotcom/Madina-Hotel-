@@ -4,10 +4,10 @@ import { MenuList } from '../ui/MenuList'
 
 /** Read-only menu, also shown at a table while phone ordering is off. */
 export function MenuPage() {
-  const { menu, settings } = useHotel()
+  const { menu } = useHotel()
   return (
     <>
-      <Header sub={settings.address} />
+      <Header sub="Menu" />
       <main className="wrap">
         <div className="narrow">
           <p className="note">Please order with a waiter.</p>

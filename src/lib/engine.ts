@@ -28,6 +28,9 @@ const ALLOWED: Record<Role, Action['type'][]> = {
   admin: ['planActivate'],
 }
 
+const ADDRESS =
+  'Shop No. 1, 2 & 3, Kumud Apartment, Near Jama Masjid, Din Dayal Nagar, Vasai West, Palghar - 401202, Maharashtra'
+
 export const emptyState = (): State => ({
   menu: seedMenu(),
   orders: [],
@@ -41,7 +44,7 @@ export const emptyState = (): State => ({
     qrOrdering: false,
     tables: 12,
     taxPercent: 0,
-    address: 'Vasai-Virar',
+    address: ADDRESS,
     phone: '',
     gstin: '',
     upiId: '',
@@ -58,12 +61,15 @@ export const emptyState = (): State => ({
 export function normalize(saved: Partial<State>): State {
   const base = emptyState()
   const menu = saved.menu ?? base.menu
+  const settings = { ...base.settings, ...saved.settings }
+  // The short address that earlier versions started with.
+  if (settings.address === 'Vasai-Virar') settings.address = ADDRESS
   return {
     ...base,
     ...saved,
     menu,
     nextDish: Math.max(saved.nextDish ?? 0, ...menu.map((d) => d.id + 1)),
-    settings: { ...base.settings, ...saved.settings },
+    settings,
     bills: (saved.bills ?? []).map((b) => ({ ...b, subtotal: b.subtotal ?? b.amount, discount: b.discount ?? 0, tax: b.tax ?? 0 })),
   }
 }

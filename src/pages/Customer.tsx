@@ -44,7 +44,7 @@ export function Customer({ table }: { table: number }) {
   }
   return (
     <>
-      <Header sub={settings.address}>
+      <Header sub="Vasai West">
         <div className="tablebadge" aria-label={`Table ${table}`}>
           <small>Table</small>
           {table}
@@ -66,7 +66,7 @@ export function Customer({ table }: { table: number }) {
                 <img src="./food/hero.webp" alt="" />
                 <div>
                   <h1>
-                    <span lang="mr">मदिना हॉटेल</span>
+                    <span>Madina Hotel</span>
                     What will you have?
                   </h1>
                   <CallButton table={table} kind="Waiter" />

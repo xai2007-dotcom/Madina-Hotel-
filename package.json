@@ -10,8 +10,8 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@fontsource/marcellus": "^6.0.0",
     "@fontsource/mukta": "^6.0.0",
-    "@fontsource/yatra-one": "^6.0.0",
     "lucide-react": "^1.96.0",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",

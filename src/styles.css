@@ -9,7 +9,7 @@
   --soft: #55685f;
   --line: #d9e0d6;
   --chilli: #a8321c;
-  --sign: 'Yatra One', Georgia, serif;
+  --sign: Marcellus, Georgia, serif;
   font: 17px/1.45 Mukta, system-ui, sans-serif;
   color: var(--ink);
   background: var(--paper);
@@ -88,9 +88,9 @@ main { padding: 20px 0 120px; }
 .home { padding-top: 0; }
 .home h2 { margin: 28px 0 14px; }
 .signboard { background: var(--deep); color: var(--gold); text-align: center; padding: 28px 16px 74px; }
-.signboard h1 { font-size: 1.5rem; margin-top: 6px; }
-.signboard h1 span { display: block; font-size: clamp(3rem, 13vw, 5rem); line-height: 1.25; }
-.signboard p { color: #cfe0d6; }
+.signboard h1 { font-size: clamp(2.7rem, 11.5vw, 4.6rem); line-height: 1.1; margin-top: 14px; }
+.signboard h1 span { display: block; margin-top: 6px; font: 600 1.35rem/1.4 Mukta, sans-serif; }
+.signboard address { max-width: 46ch; margin: 10px auto 0; color: #cfe0d6; font-style: normal; font-size: .95rem; text-wrap: balance; }
 .pot { position: relative; width: clamp(150px, 40vw, 190px); aspect-ratio: 1; padding: 0; border: 0; border-radius: 50% 50% 8px 8px; background: none; }
 .pot img { position: absolute; inset: 0; width: 100%; height: 100%; }
 .steam { position: absolute; left: 18%; top: 19%; width: 64%; fill: none; stroke: #fff3d8; stroke-width: 3; stroke-linecap: round; overflow: visible; }
@@ -285,11 +285,11 @@ select { font: inherit; font-weight: 600; min-height: 46px; padding: 0 10px; bor
 @keyframes ring { 0%, 60%, 100% { transform: none; } 10%, 30% { transform: rotate(16deg); } 20%, 40% { transform: rotate(-16deg); } }
 @keyframes glow { 50% { box-shadow: 0 0 0 7px #fbd08566; } }
 .lid { transform-origin: 78% 58%; animation: lid 2.6s .5s cubic-bezier(.3, 1.4, .5, 1); }
-.steam path { animation: steam 3.6s 1s ease-out infinite; }
+.steam path { animation: steam 3.6s 1s ease-out 3; }
 .steam path:nth-child(2) { animation-delay: 1.5s; }
 .steam path:nth-child(3) { animation-delay: 1.2s; }
 .steam path:nth-child(4) { animation-delay: 2.1s; }
-.signboard h1, .signboard p { animation: rise .6s .1s backwards; }
+.signboard h1, .signboard address { animation: rise .6s .1s backwards; }
 .door, .extras > * { animation: rise .5s .25s cubic-bezier(.2, .8, .3, 1) backwards; }
 .door:nth-child(2) { animation-delay: .35s; }
 .door:nth-child(3) { animation-delay: .43s; }
