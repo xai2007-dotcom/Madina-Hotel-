@@ -149,6 +149,13 @@ main { padding: 20px 0 120px; }
 .field { display: block; margin: 14px 0; font-weight: 600; }
 textarea { display: block; width: 100%; margin-top: 6px; padding: 10px 12px; border: 1px solid #a9b8ae; border-radius: 10px; font-weight: 400; resize: vertical; }
 
+.soundoff { width: 100%; margin-bottom: 14px; background: var(--gold); border-color: var(--gold); color: #3d2a05; }
+.readyalert { text-align: center; display: grid; gap: 16px; }
+.readyalert > svg { margin: 6px auto 0; color: var(--green); animation: ring 1s infinite; }
+.readyalert h3 { font: 400 1.9rem/1.2 var(--sign); color: var(--green); }
+.readyalert p { margin: 4px 0 12px; }
+.readyalert .primary { min-height: 60px; font-size: 1.15rem; }
+
 /* Tickets */
 .lines li { position: relative; display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; font-variant-numeric: tabular-nums; }
 .ticket .lines { margin: 8px 0; }

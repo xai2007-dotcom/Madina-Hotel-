@@ -1,0 +1,77 @@
+import { BellRing, Check } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { play } from '../lib/sound'
+import { useHotel } from '../lib/store'
+import { Sheet, useAct } from './common'
+
+const SEEN = 'madina-hotel:ready-seen'
+const readSeen = (): string[] => JSON.parse(sessionStorage.getItem(SEEN) ?? '[]')
+
+/** Rings until the waiter answers when the kitchen finishes an order they took, or one a customer sent. */
+export function ReadyAlert() {
+  const { orders, me } = useHotel()
+  const { act, busy } = useAct('waiter')
+  const [seen, setSeen] = useState(readSeen)
+  const ready = orders.filter((o) => o.status === 2 && (!o.by || o.by === me.name) && !seen.includes(o.id))
+  const ringing = ready.length > 0
+
+  // Browsers only allow sound after a tap. Logging in counts, reopening the app does not.
+  const audio = useRef<AudioContext>(undefined)
+  const [sound, setSound] = useState(false)
+  useEffect(() => {
+    const ctx = new AudioContext()
+    audio.current = ctx
+    const check = () => setSound(ctx.state === 'running')
+    const wake = () => void ctx.resume()
+    check()
+    ctx.addEventListener('statechange', check)
+    document.addEventListener('click', wake)
+    return () => {
+      document.removeEventListener('click', wake)
+      ctx.removeEventListener('statechange', check)
+      void ctx.close()
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!ringing) return
+    const ring = () => {
+      if (audio.current?.state === 'running') play(audio.current, [1047, 1319, 1568, 1047, 1319, 1568], 0.16, 0.6)
+      navigator.vibrate?.([400, 150, 400])
+    }
+    ring()
+    const timer = setInterval(ring, 2000)
+    return () => {
+      clearInterval(timer)
+      navigator.vibrate?.(0)
+    }
+  }, [ringing, sound])
+
+  const answer = () => {
+    const next = [...seen, ...ready.map((o) => o.id)].slice(-200)
+    sessionStorage.setItem(SEEN, JSON.stringify(next))
+    setSeen(next)
+  }
+  return (
+    <>
+      {!sound && <button className="soundoff"><BellRing size={20} /> Tap here to turn on the order ready bell</button>}
+      {ringing && (
+        <Sheet title="Order ready" onClose={answer}>
+          <div className="readyalert" role="alert">
+            <BellRing size={44} />
+            {ready.map((o) => (
+              <div key={o.id}>
+                <h3>Table {o.table} is ready</h3>
+                <p>#{o.no}: {o.lines.map((l) => `${l.qty} × ${l.name}`).join(', ')}</p>
+                <button disabled={busy} onClick={() => act({ type: 'advance', id: o.id, from: 2 }, `Table ${o.table} served.`)}>
+                  <Check size={18} /> Mark served
+                </button>
+              </div>
+            ))}
+            <button className="primary" onClick={answer}>OK, stop the bell</button>
+          </div>
+        </Sheet>
+      )}
+    </>
+  )
+}

@@ -7,6 +7,7 @@ import { CartPanel, useDraft } from '../ui/CartPanel'
 import { Calls, Sheet, Ticket, useAct } from '../ui/common'
 import { StaffBar } from '../ui/Gate'
 import { MenuList } from '../ui/MenuList'
+import { ReadyAlert } from '../ui/ReadyAlert'
 
 export function Waiter() {
   const hotel = useHotel()
@@ -15,6 +16,7 @@ export function Waiter() {
     <>
       <StaffBar section="waiter" />
       <main className="wrap">
+        <ReadyAlert />
         <Calls role="waiter" />
         {isTable(hotel, table) ? <TableView key={table} table={table} onBack={() => setTable(0)} /> : <Floor onPick={setTable} />}
       </main>

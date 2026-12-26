@@ -1,5 +1,6 @@
 import { Volume2, VolumeX } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { play } from '../lib/sound'
 import { useHotel } from '../lib/store'
 import type { Order, Status } from '../lib/types'
 import { Calls, useAct, useNow } from '../ui/common'
@@ -11,19 +12,7 @@ const COLUMNS: { status: Status; title: string; button: string; empty: string }[
   { status: 2, title: 'Ready', button: 'Mark served', empty: 'Nothing waiting' },
 ]
 
-function chime(audio: AudioContext) {
-  ;[880, 1175].forEach((hz, i) => {
-    const osc = audio.createOscillator()
-    const gain = audio.createGain()
-    const at = audio.currentTime + i * 0.18
-    osc.frequency.value = hz
-    gain.gain.setValueAtTime(0.35, at)
-    gain.gain.exponentialRampToValueAtTime(0.001, at + 0.5)
-    osc.connect(gain).connect(audio.destination)
-    osc.start(at)
-    osc.stop(at + 0.5)
-  })
-}
+const chime = (audio: AudioContext) => play(audio, [880, 1175], 0.18, 0.35)
 
 export function Kitchen() {
   const { orders } = useHotel()
