@@ -1,7 +1,8 @@
-import { ChartColumn, History as HistoryIcon, Printer, ReceiptText, Settings as SettingsIcon } from 'lucide-react'
+import { ChartColumn, History as HistoryIcon, Printer, ReceiptText, Search, Settings as SettingsIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { billTotals, linesTotal, mergeLines, ordersTotal, sessionOf, tableList } from '../lib/engine'
-import { dateTime, dayLabel, money, plural } from '../lib/format'
+import { matchBill } from '../lib/billSearch'
+import { clock, dateTime, dayLabel, dayOf, money, plural } from '../lib/format'
 import { getBills, useHotel, useReport } from '../lib/store'
 import type { Bill, PayMethod } from '../lib/types'
 import { Calls, notify, Print, Sheet, Ticket, useAct } from '../ui/common'
@@ -301,41 +302,98 @@ function Receipt({ bill }: { bill: Bill }) {
   )
 }
 
+const PAGE = 30
+
 function History() {
   const { nextBill, demo } = useHotel()
-  const [list, setList] = useState<Bill[]>()
-  const [more, setMore] = useState(false)
+  const [query, setQuery] = useState('')
+  const [limit, setLimit] = useState(PAGE)
+  const [bills, setBills] = useState<{ list: Bill[]; end: boolean; upTo?: string }>()
+  const [failed, setFailed] = useState(false)
   const [printing, setPrinting] = useState<Bill>()
-  const load = async (before: number | null) => {
-    try {
-      const page = await getBills(before)
-      setList((old) => (before && old ? [...old, ...page] : page))
-      setMore(page.length === 30)
-    } catch {
-      notify('Could not load the bills. Check the internet and try again.', true)
+  const found = (bills?.list ?? []).filter(matchBill(query))
+  const upTo = `${nextBill} ${demo}`
+  const fresh = bills?.upTo === upTo
+  const enough = fresh && (bills.end || found.length >= limit)
+
+  // Bills come newest first. Keep reading older ones until the screen is full or there are none left.
+  useEffect(() => {
+    if (enough || failed) return
+    let current = true
+    const old = fresh ? bills.list : []
+    const size = query.trim() ? 500 : PAGE
+    const timer = setTimeout(() => {
+      getBills(old.at(-1)?.no ?? null, size).then(
+        (page) => current && setBills({ list: [...old, ...page], end: page.length < size, upTo }),
+        () => {
+          if (!current) return
+          setFailed(true)
+          notify('Could not load the bills. Check the internet and try again.', true)
+        },
+      )
+    }, query.trim() ? 250 : 0)
+    return () => {
+      current = false
+      clearTimeout(timer)
     }
+  }, [enough, failed, bills, upTo, query])
+
+  const days = new Map<number, Bill[]>()
+  for (const b of found.slice(0, limit)) {
+    const day = dayOf(b.paidAt)
+    days.set(day, [...(days.get(day) ?? []), b])
   }
-  useEffect(() => void load(null), [nextBill, demo])
+  const today = dayOf(Date.now())
   return (
     <div className="narrow">
       <h1 className="page">Settled bills</h1>
-      {!list && <p className="empty">Loading…</p>}
-      {list?.length === 0 && <p className="empty">No settled bills yet.</p>}
-      {list?.map((b) => (
-        <details className="card" key={b.id}>
-          <summary>
-            <b>Bill {b.no}</b> <span>Table {b.table}</span> <span className="muted">{dateTime(b.paidAt)}, {b.method}</span> <b>{money(b.amount)}</b>
-          </summary>
-          <ul className="lines">
-            {mergeLines(b.orders).map((l) => (
-              <li key={`${l.dishId}@${l.price}`}><span><b>{l.qty}</b> × {l.name}</span><span>{money(l.price * l.qty)}</span></li>
-            ))}
-          </ul>
-          <Totals bill={b} />
-          <button onClick={() => setPrinting(b)}><Printer size={18} /> Print receipt</button>
-        </details>
+      <label className="search">
+        <Search size={20} />
+        <input
+          type="search"
+          placeholder="Bill, table, dish, waiter, date"
+          aria-label="Search bills"
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value)
+            setLimit(PAGE)
+            setFailed(false)
+          }}
+        />
+      </label>
+      {[...days].map(([day, list]) => (
+        <section key={day} className="card billtable">
+          <h2>{day === today ? 'Today' : day === today - 1 ? 'Yesterday' : dayLabel(day, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</h2>
+          <div className="cols muted" aria-hidden="true"><span>Bill</span><span>Table</span><span>Time</span><span>Paid by</span><span>Amount</span></div>
+          {list.map((b) => (
+            <details key={b.id}>
+              <summary className="cols">
+                <b><span className="sr">Bill </span>{b.no}</b>
+                <span><span className="sr">Table </span>{b.table}</span>
+                <span>{clock(b.paidAt)}</span>
+                <span>{b.method}</span>
+                <b>{money(b.amount)}</b>
+              </summary>
+              <ul className="lines">
+                {mergeLines(b.orders).map((l) => (
+                  <li key={`${l.dishId}@${l.price}`}><span><b>{l.qty}</b> × {l.name}</span><span>{money(l.price * l.qty)}</span></li>
+                ))}
+              </ul>
+              <Totals bill={b} />
+              <button onClick={() => setPrinting(b)}><Printer size={18} /> Print receipt</button>
+            </details>
+          ))}
+        </section>
       ))}
-      {more && <button onClick={() => load(list!.at(-1)!.no)}>Show older bills</button>}
+      {failed ? (
+        <button onClick={() => setFailed(false)}>Try again</button>
+      ) : !enough ? (
+        <p className="empty" role="status">{query.trim() ? 'Searching…' : 'Loading…'}</p>
+      ) : !found.length ? (
+        <p className="empty">{query.trim() ? 'No bill matches. Try a bill number, table or dish.' : 'No settled bills yet.'}</p>
+      ) : (
+        (found.length > limit || !bills.end) && <button onClick={() => setLimit(limit + PAGE)}>Show older bills</button>
+      )}
       {printing && <Print onDone={() => setPrinting(undefined)}><Receipt bill={printing} /></Print>}
     </div>
   )
