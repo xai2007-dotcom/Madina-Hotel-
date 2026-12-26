@@ -3,10 +3,9 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import { changePrices, MAX_TABLES, ordersToday, planOf, PLANS, tableList } from '../lib/engine'
 import { dateTime, dayLabel, dayOf, money, plural } from '../lib/format'
 import { CATEGORIES } from '../lib/menu'
-import { hashPin, validPin } from '../lib/session'
-import { store, useHotel } from '../lib/store'
-import type { Category, Dish, DishInput, PriceChange, Settings as SettingsData, Staff } from '../lib/types'
-import { notify, Print, Sheet, Switch, useAct, useNow, VegMark } from '../ui/common'
+import { changePassword, getAllBills, useHotel } from '../lib/store'
+import type { Bill, Category, Dish, DishInput, PriceChange, Settings as SettingsData, Staff } from '../lib/types'
+import { notify, Print, problem, Sheet, Switch, useAct, useNow, VegMark } from '../ui/common'
 import { PinInput } from '../ui/Gate'
 import { Qr } from '../ui/Qr'
 
@@ -28,8 +27,8 @@ export function Settings() {
     { id: 'plan', title: 'Subscription', about: `${plan.name}, ${ordersToday(hotel, now).toLocaleString('en-IN')} orders today`, view: <PlanSettings /> },
     { id: 'bill', title: 'Hotel, tables and bill', about: `${plural(hotel.settings.tables, 'table')}, tax ${hotel.settings.taxPercent}%`, view: <BillSettings /> },
     { id: 'qr', title: 'Table QR ordering', about: hotel.settings.qrOrdering ? 'On' : 'Off', view: <QrSettings /> },
-    { id: 'pin', title: 'Owner PIN', about: 'Change the PIN for this section', view: <PinSettings /> },
-    { id: 'data', title: 'Backup and demo data', about: hotel.demo ? 'Demo data is loaded' : 'Download, restore or clear', view: <DataSettings /> },
+    { id: 'pin', title: 'Owner password', about: 'Change the password for this section', view: <PasswordSettings /> },
+    { id: 'data', title: 'Backup and demo data', about: hotel.demo ? 'Demo data is loaded' : 'Download or clear', view: <DataSettings /> },
   ]
   const current = pages.find((p) => p.id === page)
   if (current)
@@ -246,9 +245,8 @@ function StaffForm({ person, onClose }: { person?: Staff; onClose: () => void })
       <form
         onSubmit={async (e) => {
           e.preventDefault()
-          if (reset && !validPin(pin)) return notify('Use a PIN of 4 to 6 digits.', true)
-          const hashed = reset ? await hashPin(id, pin) : person!.pin
-          if (await act({ type: 'staffSave', staff: { id, name, role, pin: hashed, active: person?.active ?? true } }, `${name.trim()} saved.`)) onClose()
+          if (reset && !/^\d{4,6}$/.test(pin)) return notify('Use a PIN of 4 to 6 digits.', true)
+          if (await act({ type: 'staffSave', staff: { id, name, role, pin, active: person?.active ?? true } }, `${name.trim()} saved.`)) onClose()
         }}
       >
         <label className="field">Name
@@ -304,7 +302,6 @@ export function Usage() {
 function PlanSettings() {
   const { plan, planRequest } = useHotel()
   const { act, busy } = useAct('owner')
-  const provider = useAct('admin')
   const rank = PLANS.findIndex((p) => p.id === plan)
   return (
     <>
@@ -326,19 +323,6 @@ function PlanSettings() {
           ) : null}
         </section>
       ))}
-      {!store.shared && (
-        <section className="card">
-          <h2>Test without paying</h2>
-          <p>Only for trying the limits on this device. This box goes away when the app is connected.</p>
-          <div className="chips">
-            {PLANS.map((p) => (
-              <button key={p.id} className="chip" aria-pressed={p.id === plan} disabled={provider.busy} onClick={() => provider.act({ type: 'planActivate', plan: p.id }, `Testing the ${p.name} plan.`)}>
-                {p.name}
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
     </>
   )
 }
@@ -410,7 +394,6 @@ function QrSettings() {
       </div>
       {on && (
         <>
-          {!store.shared && <p className="note">Do not put these on tables yet. Until the shared database is connected, a customer’s order stays on their own phone.</p>}
           <button onClick={() => setPrinting(tableList(hotel))}><Printer size={18} /> Print all</button>
           <div className="qrs">
             {tableList(hotel).map((t) => (
@@ -430,30 +413,31 @@ function QrSettings() {
   )
 }
 
-/* Owner PIN */
+/* Owner password */
 
-function PinSettings() {
-  const { ownerPin } = useHotel()
-  const { act, busy } = useAct('owner')
-  const [old, setOld] = useState('')
-  const [pin, setPin] = useState('')
+function PasswordSettings() {
+  const [password, setPassword] = useState('')
+  const [busy, setBusy] = useState(false)
   return (
     <form
       className="card"
       onSubmit={async (e) => {
         e.preventDefault()
-        if ((await hashPin('owner', old)) !== ownerPin) return notify('The current PIN is wrong.', true)
-        if (!validPin(pin)) return notify('Use 4 to 6 digits.', true)
-        if (await act({ type: 'ownerPin', pin: await hashPin('owner', pin) }, 'PIN changed.')) {
-          setOld('')
-          setPin('')
+        setBusy(true)
+        try {
+          await changePassword(password)
+          setPassword('')
+          notify('Password changed.')
+        } catch (error) {
+          notify(problem(error), true)
         }
+        setBusy(false)
       }}
     >
-      <PinInput label="Current PIN" value={old} onChange={setOld} />
-      <PinInput label="New PIN, 4 to 6 digits" value={pin} onChange={setPin} />
-      <button className="primary" disabled={busy}>Change PIN</button>
-      {!store.shared && <p className="muted">For now the PIN only keeps staff out of each other’s screens. Stronger login comes with the shared database.</p>}
+      <label className="field">New password, at least 8 characters
+        <input type="password" autoComplete="new-password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} />
+      </label>
+      <button className="primary" disabled={busy}>Change password</button>
     </form>
   )
 }
@@ -472,37 +456,35 @@ const today = () => dayLabel(dayOf(Date.now()), { day: '2-digit', month: 'short'
 function DataSettings() {
   const hotel = useHotel()
   const { act, busy } = useAct('owner')
-  const empty = !hotel.orders.length && !hotel.bills.length
-  const csv = () => {
-    const rows = hotel.bills.map((b) => [b.no, dateTime(b.paidAt).replace(',', ''), dayLabel(dayOf(b.paidAt), { year: 'numeric' }), b.table, b.subtotal, b.discount, b.tax, b.amount, b.method])
+  const count = hotel.nextBill - 1
+  const empty = !hotel.orders.length && !count
+  const [loading, setLoading] = useState(false)
+  const save = async (make: (bills: Bill[]) => void) => {
+    setLoading(true)
+    try {
+      make(await getAllBills())
+    } catch {
+      notify('Could not load the bills. Check the internet and try again.', true)
+    }
+    setLoading(false)
+  }
+  const csv = (bills: Bill[]) => {
+    const rows = bills.map((b) => [b.no, dateTime(b.paidAt).replace(',', ''), dayLabel(dayOf(b.paidAt), { year: 'numeric' }), b.table, b.subtotal, b.discount, b.tax, b.amount, b.method])
     download(`madina-bills-${today()}.csv`, 'text/csv', [['Bill', 'Date', 'Year', 'Table', 'Subtotal', 'Discount', 'Tax', 'Collected', 'Paid by'], ...rows].map((r) => r.join()).join('\n'))
   }
-  const restore = async (file?: File) => {
-    if (!file) return
-    try {
-      const state = JSON.parse(await file.text())
-      if (!Array.isArray(state.menu) || !Array.isArray(state.orders) || !Array.isArray(state.bills) || !state.settings || !state.ownerPin) throw Error()
-      if (confirm('Replace everything in the app with this backup, including staff and PINs?')) await act({ type: 'restore', state }, 'Backup restored.')
-    } catch {
-      notify('That file is not a Madina Hotel backup.', true)
-    }
-  }
+  const backup = (bills: Bill[]) =>
+    download(`madina-backup-${today()}.json`, 'application/json', JSON.stringify({ menu: hotel.menu, settings: hotel.settings, orders: hotel.orders, bills }))
   return (
     <>
       <section className="card">
         <h2>Bills for Excel</h2>
-        <p>{plural(hotel.bills.length, 'settled bill')} as a spreadsheet file.</p>
-        <button disabled={!hotel.bills.length} onClick={csv}>Download bills</button>
+        <p>{plural(count, 'settled bill')} as a spreadsheet file.</p>
+        <button disabled={!count || loading} onClick={() => save(csv)}>Download bills</button>
       </section>
       <section className="card">
         <h2>Backup</h2>
-        <p>Saves the menu, orders, bills, staff and settings in one file. Keep it private.</p>
-        <div className="row wraps">
-          <button onClick={() => download(`madina-backup-${today()}.json`, 'application/json', JSON.stringify(hotel))}>Download backup</button>
-          <label className="button">Restore backup
-            <input className="sr" type="file" accept="application/json,.json" onChange={(e) => { void restore(e.target.files?.[0]); e.target.value = '' }} />
-          </label>
-        </div>
+        <p>Saves the menu, settings, open orders and every bill in one file. Take one now and then: the free database plan keeps no backups of its own.</p>
+        <button disabled={loading} onClick={() => save(backup)}>Download backup</button>
       </section>
       <section className="card">
         <h2>{hotel.demo ? 'Remove demo data' : 'Demo data'}</h2>

@@ -3,12 +3,14 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { linesTotal, RuleError, STATUS } from '../lib/engine'
 import { clock, money } from '../lib/format'
-import { store, useHotel } from '../lib/store'
+import { send, useHotel } from '../lib/store'
 import type { Action, Order, Role } from '../lib/types'
 
 type Toast = { text: string; bad: boolean }
 let showToast: (t: Toast) => void = () => {}
 export const notify = (text: string, bad = false) => showToast({ text, bad })
+
+export const problem = (e: unknown) => (e instanceof RuleError ? e.message : 'That did not go through. Please try again.')
 
 export function Toasts() {
   const [toast, setToast] = useState<Toast>()
@@ -47,11 +49,11 @@ export function useAct(role: Role) {
     lock.current = true
     setBusy(true)
     try {
-      await store.send(role, action)
+      await send(role, action)
       if (done) notify(done)
       return true
     } catch (e) {
-      notify(e instanceof RuleError ? e.message : 'That did not go through. Please try again.', true)
+      notify(problem(e), true)
       return false
     } finally {
       lock.current = false
@@ -71,10 +73,10 @@ export function useNow(every = 15_000) {
 }
 
 export function Header({ sub, children }: { sub: string; children?: ReactNode }) {
-  const { demo } = useHotel()
-  const warning = demo
-    ? 'Demo data is showing. Remove it in owner Settings.'
-    : store.shared ? '' : 'Setup mode: orders stay on this device only.'
+  const { demo, status } = useHotel()
+  const warning = status === 'offline'
+    ? 'No connection. This may be out of date. Trying again…'
+    : demo ? 'Demo data is showing. Remove it in owner Settings.' : ''
   return (
     <header className="top">
       <div className="wrap row">
@@ -86,7 +88,7 @@ export function Header({ sub, children }: { sub: string; children?: ReactNode })
         </a>
         {children}
       </div>
-      {warning && <p className="demo">{warning}</p>}
+      {warning && <p className={status === 'offline' ? 'demo off' : 'demo'} role="status">{warning}</p>}
     </header>
   )
 }

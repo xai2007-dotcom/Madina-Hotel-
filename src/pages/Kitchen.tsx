@@ -49,8 +49,8 @@ export function Kitchen() {
   return (
     <div className="kitchen">
       <StaffBar section="kitchen">
-        <button className="ghost" aria-pressed={!!audio} onClick={toggle}>
-          {audio ? <Volume2 size={20} /> : <VolumeX size={20} />} {audio ? 'Sound on' : 'Sound off'}
+        <button className="ghost" aria-label="Sound" aria-pressed={!!audio} onClick={toggle}>
+          {audio ? <Volume2 size={20} /> : <VolumeX size={20} />} <span className="roomy">{audio ? 'Sound on' : 'Sound off'}</span>
         </button>
       </StaffBar>
       <main className="wrap wide">

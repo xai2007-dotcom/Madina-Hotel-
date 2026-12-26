@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { apply, emptyState as fresh, mergeLines, normalize, ordersTotal, ordersToday } from './engine'
+import { apply, emptyState as fresh, mergeLines, ordersTotal, ordersToday } from './engine'
 import { dayOf } from './format'
 import type { Action, Role, State, Status } from './types'
 
@@ -140,8 +140,7 @@ describe('daily order limit', () => {
   it('lets the owner request a plan but not turn it on', () => {
     const s = run(emptyState(), 'owner', { type: 'planRequest', plan: 'growth' })
     expect(s).toMatchObject({ plan: 'starter', planRequest: 'growth' })
-    expect(() => run(s, 'owner', { type: 'planActivate', plan: 'growth' })).toThrow('cannot')
-    expect(run(s, 'admin', { type: 'planActivate', plan: 'growth' })).toMatchObject({ plan: 'growth', planRequest: undefined })
+    expect(() => run(s, 'owner', { type: 'planActivate', plan: 'growth' } as never)).toThrow('cannot')
   })
 })
 
@@ -173,7 +172,6 @@ describe('menu editing', () => {
     expect(() => run(s, 'guest', place('a', { [id]: 1 }, 15))).toThrow('menu')
     s = run(s, 'owner', { type: 'dishAdd', dish })
     expect(s.menu.at(-1)!.id).toBe(id + 1)
-    expect(normalize({ menu: s.menu }).nextDish).toBe(id + 2)
   })
   it('refuses duplicates and bad prices', () => {
     expect(() => run(emptyState(), 'owner', { type: 'dishAdd', dish: { ...dish, name: 'mutton handi' } })).toThrow('already')
@@ -209,10 +207,8 @@ describe('settings and data', () => {
     const s = run(emptyState(), 'guest', place('a', { 0: 1 }, 210))
     expect(() => run(s, 'owner', { type: 'sample' })).toThrow('real orders')
   })
-  it('opens data saved by the first version', () => {
-    const { settings: _s, staff: _t, daily: _d, nextDish: _n, plan: _p, ...old } = fresh()
-    const s = normalize({ ...old, bills: [{ id: 'b', no: 1, table: 1, orders: [], amount: 90, method: 'Cash', paidAt: NOW } as never] })
-    expect(s).toMatchObject({ plan: 'starter', nextDish: 42, settings: { tables: 12 } })
-    expect(s.bills[0]).toMatchObject({ subtotal: 90, discount: 0, tax: 0 })
+  it('accepts only known settings of the right kind', () => {
+    for (const patch of [{ evil: 1 }, { taxPercent: '5' }, { address: 'x'.repeat(201) }])
+      expect(() => run(emptyState(), 'owner', { type: 'settings', patch: patch as never })).toThrow('not valid')
   })
 })

@@ -1,10 +1,10 @@
 import { ChartColumn, History as HistoryIcon, Printer, ReceiptText, Settings as SettingsIcon } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { billTotals, linesTotal, mergeLines, ordersTotal, sessionOf, tableList } from '../lib/engine'
-import { dateTime, dayLabel, dayOf, money, plural } from '../lib/format'
-import { useHotel } from '../lib/store'
+import { dateTime, dayLabel, money, plural } from '../lib/format'
+import { getBills, useHotel, useReport } from '../lib/store'
 import type { Bill, PayMethod } from '../lib/types'
-import { Calls, Print, Sheet, Ticket, useAct, useNow } from '../ui/common'
+import { Calls, notify, Print, Sheet, Ticket, useAct } from '../ui/common'
 import { StaffBar } from '../ui/Gate'
 import { Qr } from '../ui/Qr'
 import { Settings, Usage } from './Settings'
@@ -41,39 +41,23 @@ export function Owner() {
 }
 
 const PERIODS = [
-  { name: 'Today', days: 1 },
+  { name: 'Today', days: 1 as number | null },
   { name: '7 days', days: 7 },
-  { name: 'All time', days: Infinity },
+  { name: 'All time', days: null },
 ]
 
 function Overview() {
   const hotel = useHotel()
-  const { orders, bills } = hotel
-  const today = dayOf(useNow(60_000))
+  const { orders } = hotel
   const [period, setPeriod] = useState(PERIODS[0])
-  const inPeriod = bills.filter((b) => dayOf(b.paidAt) > today - period.days)
-  const collected = inPeriod.reduce((n, b) => n + b.amount, 0)
-  const week = Array.from({ length: 7 }, (_, i) => {
-    const day = today - 6 + i
-    const list = bills.filter((b) => dayOf(b.paidAt) === day)
-    return { day, count: list.length, amount: list.reduce((n, b) => n + b.amount, 0) }
-  })
+  const report = useReport(period.days)
+  const collected = report?.collected ?? 0
+  const count = report?.bills ?? 0
+  const week = report?.week ?? []
   const peak = Math.max(1, ...week.map((d) => d.amount))
   const best = week.findLastIndex((d) => d.amount === peak)
-  const dishes = new Map<string, number>()
-  for (const l of inPeriod.flatMap((b) => b.orders.flatMap((o) => o.lines)))
-    dishes.set(l.name, (dishes.get(l.name) ?? 0) + l.qty)
-  const top = [...dishes].sort((a, b) => b[1] - a[1]).slice(0, 6)
-  const waiters = new Map<string, { orders: number; amount: number }>()
-  for (const o of inPeriod.flatMap((b) => b.orders)) {
-    const name = o.by ?? (o.source === 'Customer' ? 'Customer phone' : 'Waiter')
-    const seen = waiters.get(name) ?? { orders: 0, amount: 0 }
-    waiters.set(name, { orders: seen.orders + 1, amount: seen.amount + linesTotal(o.lines) })
-  }
-  const methods = (['Cash', 'UPI', 'Card'] as PayMethod[]).map((m) => ({
-    m,
-    amount: inPeriod.filter((b) => b.method === m).reduce((n, b) => n + b.amount, 0),
-  }))
+  const top = report?.top ?? []
+  const waiters = report?.waiters ?? []
 
   return (
     <>
@@ -88,9 +72,9 @@ function Overview() {
         </div>
       </div>
       <dl className="stats">
-        <div className="lead"><dt>Collected</dt><dd>{money(collected)}</dd></div>
-        <div><dt>Bills closed</dt><dd>{inPeriod.length}</dd></div>
-        <div><dt>Average bill</dt><dd>{inPeriod.length ? money(Math.round(collected / inPeriod.length)) : '–'}</dd></div>
+        <div className="lead"><dt>Collected</dt><dd>{report ? money(collected) : '…'}</dd></div>
+        <div><dt>Bills closed</dt><dd>{report ? count : '…'}</dd></div>
+        <div><dt>Average bill</dt><dd>{count ? money(Math.round(collected / count)) : '–'}</dd></div>
         <div><dt>Unpaid right now</dt><dd>{money(ordersTotal(orders))}</dd></div>
       </dl>
       <div className="card usagebox"><Usage /></div>
@@ -114,8 +98,8 @@ function Overview() {
         <section className="card">
           <h2>Paid by</h2>
           <ul className="lines">
-            {methods.map((x) => (
-              <li key={x.m}><span>{x.m}</span><b>{money(x.amount)}</b></li>
+            {(['Cash', 'UPI', 'Card'] as PayMethod[]).map((m) => (
+              <li key={m}><span>{m}</span><b>{money(report?.methods[m] ?? 0)}</b></li>
             ))}
           </ul>
         </section>
@@ -123,10 +107,10 @@ function Overview() {
           <h2>Most ordered</h2>
           {top.length ? (
             <ul className="lines rank">
-              {top.map(([name, n]) => (
+              {top.map(({ name, qty }) => (
                 <li key={name}>
-                  <span>{name}</span><b>{n}</b>
-                  <i style={{ width: `${(n / top[0][1]) * 100}%` }} />
+                  <span>{name}</span><b>{qty}</b>
+                  <i style={{ width: `${(qty / top[0].qty) * 100}%` }} />
                 </li>
               ))}
             </ul>
@@ -136,10 +120,10 @@ function Overview() {
         </section>
         <section className="card">
           <h2>Sales by waiter</h2>
-          {waiters.size ? (
+          {waiters.length ? (
             <ul className="lines">
-              {[...waiters].sort((a, b) => b[1].amount - a[1].amount).map(([name, w]) => (
-                <li key={name}><span>{name}<small className="muted"> {plural(w.orders, 'order')}</small></span><b>{money(w.amount)}</b></li>
+              {waiters.map((w) => (
+                <li key={w.name}><span>{w.name}<small className="muted"> {plural(w.orders, 'order')}</small></span><b>{money(w.amount)}</b></li>
               ))}
             </ul>
           ) : (
@@ -318,15 +302,26 @@ function Receipt({ bill }: { bill: Bill }) {
 }
 
 function History() {
-  const { bills } = useHotel()
-  const [limit, setLimit] = useState(30)
+  const { nextBill, demo } = useHotel()
+  const [list, setList] = useState<Bill[]>()
+  const [more, setMore] = useState(false)
   const [printing, setPrinting] = useState<Bill>()
-  const list = bills.toReversed()
+  const load = async (before: number | null) => {
+    try {
+      const page = await getBills(before)
+      setList((old) => (before && old ? [...old, ...page] : page))
+      setMore(page.length === 30)
+    } catch {
+      notify('Could not load the bills. Check the internet and try again.', true)
+    }
+  }
+  useEffect(() => void load(null), [nextBill, demo])
   return (
     <div className="narrow">
       <h1 className="page">Settled bills</h1>
-      {!list.length && <p className="empty">No settled bills yet.</p>}
-      {list.slice(0, limit).map((b) => (
+      {!list && <p className="empty">Loading…</p>}
+      {list?.length === 0 && <p className="empty">No settled bills yet.</p>}
+      {list?.map((b) => (
         <details className="card" key={b.id}>
           <summary>
             <b>Bill {b.no}</b> <span>Table {b.table}</span> <span className="muted">{dateTime(b.paidAt)}, {b.method}</span> <b>{money(b.amount)}</b>
@@ -340,7 +335,7 @@ function History() {
           <button onClick={() => setPrinting(b)}><Printer size={18} /> Print receipt</button>
         </details>
       ))}
-      {list.length > limit && <button onClick={() => setLimit(limit + 30)}>Show older bills</button>}
+      {more && <button onClick={() => load(list!.at(-1)!.no)}>Show older bills</button>}
       {printing && <Print onDone={() => setPrinting(undefined)}><Receipt bill={printing} /></Print>}
     </div>
   )

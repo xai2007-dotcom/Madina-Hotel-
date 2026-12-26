@@ -1,6 +1,6 @@
-import type { Dish } from './types'
+import type { Category, Dish } from './types.ts'
 
-export const CATEGORIES = ['Main course', 'Rice & Biryani', 'Breads'] as const
+export const CATEGORIES: readonly Category[] = ['Main course', 'Rice & Biryani', 'Breads']
 
 // A dish's id is its position here. Add new dishes at the end; never reorder.
 const LIST = `Chicken Tandoori Biryani 210

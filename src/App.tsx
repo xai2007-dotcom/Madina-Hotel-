@@ -6,9 +6,9 @@ import { MenuPage } from './pages/Menu'
 import { Kitchen } from './pages/Kitchen'
 import { Owner } from './pages/Owner'
 import { Waiter } from './pages/Waiter'
-import { useHotel } from './lib/store'
+import { useHotel, watchTable } from './lib/store'
 import { Toasts } from './ui/common'
-import { Gate } from './ui/Gate'
+import { Connecting, Gate } from './ui/Gate'
 
 const readPath = () => location.hash.replace(/^#\/?/, '').split('/')
 
@@ -26,6 +26,7 @@ export function App() {
 
   const [page, arg] = path
   const table = Number(arg)
+  useEffect(() => watchTable(page === 'table' ? table : null), [page, table])
   const titles: Record<string, string> = { waiter: 'Waiter', kitchen: 'Kitchen', menu: 'Menu', owner: 'Owner', table: `Table ${arg}` }
   useEffect(() => {
     document.title = titles[page] ? `${titles[page]} | Madina Hotel` : 'Madina Hotel'
@@ -33,7 +34,9 @@ export function App() {
 
   return (
     <>
-      {page === 'table' && isTable(hotel, table) ? (
+      {hotel.status === 'loading' && (page === 'table' || page === 'menu') ? (
+        <Connecting />
+      ) : page === 'table' && isTable(hotel, table) ? (
         hotel.settings.qrOrdering ? <Customer key={table} table={table} /> : <MenuPage />
       ) : page === 'menu' ? (
         <MenuPage />

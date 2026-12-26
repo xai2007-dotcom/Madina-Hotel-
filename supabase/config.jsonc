@@ -456,6 +456,13 @@
     }
   },
 
+  "functions": {
+    "hotel": {
+      // The function checks who is asking itself: owner by login, staff by their own token.
+      "verify_jwt": false
+    }
+  },
+
   "edge_runtime": {
     "enabled": true,
     // Supported request policies: `oneshot`, `per_worker`.

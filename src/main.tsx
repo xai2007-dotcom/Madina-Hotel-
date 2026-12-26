@@ -7,8 +7,10 @@ import '@fontsource/mukta/700.css'
 import './styles.css'
 import { App } from './App'
 import { setupInstall } from './lib/install'
+import { connect } from './lib/store'
 
 setupInstall()
+connect()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

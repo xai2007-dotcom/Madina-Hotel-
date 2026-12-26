@@ -14,7 +14,7 @@ export interface Draft {
 }
 
 /** Cart state for one table. The order id is kept until the cart changes, so a retry cannot order twice. */
-export function useDraft(table: number, role: 'guest' | 'waiter', by?: string) {
+export function useDraft(table: number, role: 'guest' | 'waiter') {
   const hotel = useHotel()
   const session = sessionOf(hotel, table)
   const [draft, setDraft] = useState<Draft>({ cart: {}, note: '', session })
@@ -49,7 +49,7 @@ export function useDraft(table: number, role: 'guest' | 'waiter', by?: string) {
     async send() {
       id.current ||= crypto.randomUUID()
       const ok = await act(
-        { type: 'place', id: id.current, table, total, ...draft, cart, by },
+        { type: 'place', id: id.current, table, total, ...draft, cart },
         `Order sent to the kitchen for table ${table}.`,
       )
       if (ok) clear()

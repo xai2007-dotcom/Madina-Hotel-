@@ -1,6 +1,6 @@
-import { dayOf } from './format'
-import { seedMenu } from './menu'
-import type { Bill, Line, Order, State, Status } from './types'
+import { dayOf } from './format.ts'
+import { seedMenu } from './menu.ts'
+import type { Bill, Line, Order, State, Status } from './types.ts'
 
 const MIN = 60_000
 const DAY = 86_400_000

@@ -2,7 +2,6 @@ import { ArrowLeft, Check } from 'lucide-react'
 import { useState } from 'react'
 import { isTable, ordersTotal, tableList } from '../lib/engine'
 import { money, plural } from '../lib/format'
-import { useSession } from '../lib/session'
 import { useHotel } from '../lib/store'
 import { CartPanel, useDraft } from '../ui/CartPanel'
 import { Calls, Sheet, Ticket, useAct } from '../ui/common'
@@ -57,11 +56,10 @@ function Floor({ onPick }: { onPick: (t: number) => void }) {
 function TableView({ table, onBack }: { table: number; onBack: () => void }) {
   const hotel = useHotel()
   const { menu, orders } = hotel
-  const session = useSession(hotel)
   const { act, busy } = useAct('waiter')
   const [adding, setAdding] = useState(() => !orders.some((o) => o.table === table))
   const [review, setReview] = useState(false)
-  const d = useDraft(table, 'waiter', session?.name)
+  const d = useDraft(table, 'waiter')
   const group = orders.filter((o) => o.table === table)
   const back = () => {
     if (d.count && !confirm(`Discard the unsent items for table ${table}?`)) return

@@ -1,7 +1,7 @@
-import { seedMenu } from './menu'
-import { sampleState } from './sample'
-import { dayOf, money } from './format'
-import type { Action, Cart, Dish, DishInput, Line, Order, PlanId, PriceChange, Role, State, Status } from './types'
+import { CATEGORIES, seedMenu } from './menu.ts'
+import { sampleState } from './sample.ts'
+import { dayOf, money } from './format.ts'
+import type { Action, Cart, Dish, DishInput, Line, Order, PlanId, PriceChange, Role, State, Status } from './types.ts'
 
 export const MAX_OPEN_ORDERS = 15
 export const MAX_NOTE = 160
@@ -23,9 +23,8 @@ const ALLOWED: Record<Role, Action['type'][]> = {
   kitchen: ['advance', 'resolveCall'],
   owner: [
     'resolveCall', 'cancel', 'settle', 'soldOut', 'dishAdd', 'dishEdit', 'dishRemove', 'bulkPrice', 'undoPrices',
-    'settings', 'ownerPin', 'staffSave', 'staffRemove', 'planRequest', 'reset', 'sample', 'restore',
+    'settings', 'staffSave', 'staffRemove', 'planRequest', 'reset', 'sample',
   ],
-  admin: ['planActivate'],
 }
 
 const ADDRESS =
@@ -51,28 +50,10 @@ export const emptyState = (): State => ({
     receiptNote: 'Thank you. Please visit again.',
   },
   staff: [],
-  ownerPin: '',
   plan: 'starter',
   daily: { day: 0, count: 0 },
   demo: false,
 })
-
-/** Fill in anything missing from data saved by an older version or read from a backup file. */
-export function normalize(saved: Partial<State>): State {
-  const base = emptyState()
-  const menu = saved.menu ?? base.menu
-  const settings = { ...base.settings, ...saved.settings }
-  // The short address that earlier versions started with.
-  if (settings.address === 'Vasai-Virar') settings.address = ADDRESS
-  return {
-    ...base,
-    ...saved,
-    menu,
-    nextDish: Math.max(saved.nextDish ?? 0, ...menu.map((d) => d.id + 1)),
-    settings,
-    bills: (saved.bills ?? []).map((b) => ({ ...b, subtotal: b.subtotal ?? b.amount, discount: b.discount ?? 0, tax: b.tax ?? 0 })),
-  }
-}
 
 export const linesTotal = (lines: Line[]) => lines.reduce((n, l) => n + l.price * l.qty, 0)
 export const ordersTotal = (orders: Order[]) => orders.reduce((n, o) => n + linesTotal(o.lines), 0)
@@ -120,7 +101,8 @@ function checkDish(s: State, d: DishInput, id?: number): DishInput {
   if (!name || name.length > 60) fail('Enter a dish name of up to 60 characters.')
   if (s.menu.some((x) => x.id !== id && x.name.toLowerCase() === name.toLowerCase())) fail(`${name} is already on the menu.`)
   if (!Number.isInteger(d.price) || d.price < 1 || d.price > MAX_PRICE) fail('Enter a price from ₹1 to ₹9,999, without paise.')
-  return { name, price: d.price, veg: d.veg, category: d.category }
+  if (!CATEGORIES.includes(d.category)) fail('Choose a section.')
+  return { name, price: d.price, veg: d.veg === true, category: d.category }
 }
 
 /** The only place state changes. Pure: returns a new state or throws RuleError. */
@@ -170,6 +152,7 @@ export function apply(s: State, role: Role, a: Action, now: number): State {
     case 'call': {
       if (!isTable(s, a.table)) fail('Unknown table. Please ask a waiter.')
       if (role === 'guest' && !s.settings.qrOrdering) fail('Phone ordering is off. Please order with a waiter.')
+      if (a.kind !== 'Waiter' && a.kind !== 'Bill') fail('Unknown request.')
       if (s.calls.some((c) => c.table === a.table && c.kind === a.kind)) return s
       return { ...s, calls: [...s.calls, { id: a.id, table: a.table, kind: a.kind, at: now }] }
     }
@@ -193,6 +176,7 @@ export function apply(s: State, role: Role, a: Action, now: number): State {
       if (group.map((o) => o.id).join() !== a.orderIds.join()) fail('The bill changed. Check the new total first.')
       const subtotal = ordersTotal(group)
       if (!Number.isInteger(a.discount) || a.discount < 0 || a.discount > subtotal) fail('The discount cannot be more than the bill.')
+      if (!['Cash', 'UPI', 'Card'].includes(a.method)) fail('Choose how they paid.')
       const totals = billTotals(subtotal, a.discount, s.settings.taxPercent)
       if (totals.amount !== a.total) fail('The bill changed. Check the new total first.')
       const bill = {
@@ -238,7 +222,12 @@ export function apply(s: State, role: Role, a: Action, now: number): State {
     case 'undoPrices':
       return { ...s, menu: s.menu.map((d) => ({ ...d, price: s.undoPrices?.[d.id] ?? d.price })), undoPrices: undefined }
     case 'settings': {
-      const next = { ...s.settings, ...a.patch }
+      const next = { ...s.settings }
+      for (const [key, value] of Object.entries(a.patch)) {
+        const old = next[key as keyof typeof next]
+        if (old === undefined || typeof value !== typeof old || String(value).length > 200) fail('That setting is not valid.')
+        Object.assign(next, { [key]: value })
+      }
       if (!Number.isInteger(next.tables) || next.tables < 1 || next.tables > MAX_TABLES) fail(`Choose 1 to ${MAX_TABLES} tables.`)
       const open = s.orders.find((o) => o.table > next.tables)
       if (open) fail(`Table ${open.table} still has an open bill.`)
@@ -246,12 +235,11 @@ export function apply(s: State, role: Role, a: Action, now: number): State {
       if (next.upiId && !/^[\w.-]+@[\w.-]+$/.test(next.upiId)) fail('Enter a UPI ID like name@bank.')
       return { ...s, settings: next, calls: s.calls.filter((c) => c.table <= next.tables) }
     }
-    case 'ownerPin':
-      return { ...s, ownerPin: a.pin || fail('Choose a PIN.') }
     case 'staffSave': {
       const name = a.staff.name.trim()
       if (!name || name.length > 30) fail('Enter a name of up to 30 characters.')
       if (!a.staff.pin) fail('Choose a PIN.')
+      if (a.staff.role !== 'waiter' && a.staff.role !== 'kitchen') fail('Choose a section.')
       if (s.staff.some((x) => x.id !== a.staff.id && x.name.toLowerCase() === name.toLowerCase())) fail(`${name} is already in the list.`)
       const staff = { ...a.staff, name }
       return { ...s, staff: s.staff.some((x) => x.id === staff.id) ? s.staff.map((x) => (x.id === staff.id ? staff : x)) : [...s.staff, staff] }
@@ -259,11 +247,8 @@ export function apply(s: State, role: Role, a: Action, now: number): State {
     case 'staffRemove':
       return { ...s, staff: s.staff.filter((x) => x.id !== a.id) }
     case 'planRequest':
+      if (a.plan && !PLANS.some((p) => p.id === a.plan)) fail('Unknown plan.')
       return { ...s, planRequest: a.plan }
-    case 'planActivate':
-      return { ...s, plan: a.plan, planRequest: undefined }
-    case 'restore':
-      return normalize(a.state)
     case 'reset':
     case 'sample': {
       if (a.type === 'sample' && !s.demo && (s.orders.length || s.bills.length))

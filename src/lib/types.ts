@@ -1,5 +1,4 @@
-/** admin is the app provider, not hotel staff. It only turns plans on. */
-export type Role = 'guest' | 'waiter' | 'kitchen' | 'owner' | 'admin'
+export type Role = 'guest' | 'waiter' | 'kitchen' | 'owner'
 export type Category = 'Main course' | 'Rice & Biryani' | 'Breads'
 export type PayMethod = 'Cash' | 'UPI' | 'Card'
 export type CallKind = 'Waiter' | 'Bill'
@@ -57,7 +56,7 @@ export interface Staff {
   id: string
   name: string
   role: 'waiter' | 'kitchen'
-  /** Hashed, see session.ts. */
+  /** Hashed on the server and never sent back. Empty in the app unless the owner is setting a new one. */
   pin: string
   active: boolean
 }
@@ -85,7 +84,6 @@ export interface State {
   sessions: Record<number, number>
   settings: Settings
   staff: Staff[]
-  ownerPin: string
   plan: PlanId
   planRequest?: PlanId
   /** Orders placed on one Indian calendar day, for the plan limit. */
@@ -112,14 +110,11 @@ export type Action =
   | { type: 'bulkPrice'; change: PriceChange }
   | { type: 'undoPrices' }
   | { type: 'settings'; patch: Partial<Settings> }
-  | { type: 'ownerPin'; pin: string }
   | { type: 'staffSave'; staff: Staff }
   | { type: 'staffRemove'; id: string }
   | { type: 'planRequest'; plan?: PlanId }
-  | { type: 'planActivate'; plan: PlanId }
   | { type: 'reset' }
   | { type: 'sample' }
-  | { type: 'restore'; state: State }
 
 export interface PriceChange {
   direction: 'less' | 'more'
