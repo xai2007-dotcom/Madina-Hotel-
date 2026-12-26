@@ -46,8 +46,6 @@ Basmati Rice 140
 Veg Tawa Pulao 190
 Chicken Tawa Pulao 220`
 
-const PHOTOS = new Set([0, 1, 2, 5, 22, 32])
-
 export const seedMenu = (): Dish[] =>
   LIST.split('\n').map((line, id) => {
     const cut = line.lastIndexOf(' ')
@@ -63,6 +61,5 @@ export const seedMenu = (): Dish[] =>
           ? 'Breads'
           : 'Main course',
       soldOut: false,
-      ...(PHOTOS.has(id) ? { photo: `./food/${id}.webp` } : {}),
     }
   })
