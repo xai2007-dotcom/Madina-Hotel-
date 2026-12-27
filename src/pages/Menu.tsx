@@ -11,7 +11,7 @@ export function MenuPage() {
       <main className="wrap">
         <div className="narrow">
           <p className="note">Please order with a waiter.</p>
-          <MenuList menu={menu} />
+          <MenuList menu={menu} catering />
         </div>
       </main>
     </>

@@ -58,5 +58,5 @@ npm run dev
 - `src/lib/store.ts`: reading, writing, login and live updates
 - `supabase/migrations/`: tables and database functions
 - `supabase/functions/hotel/`: the server function. Deploy it again after changing `engine.ts`
-- `src/lib/menu.ts`: starting menu. A dish's position is its id, so only add at the end
+- `src/lib/menu.ts`: starting menu, with half and full prices and the catering card. The live menu is in the database
 - `src/pages/`: the four screens

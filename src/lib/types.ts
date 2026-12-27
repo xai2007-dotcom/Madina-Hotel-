@@ -1,5 +1,6 @@
 export type Role = 'guest' | 'waiter' | 'kitchen' | 'owner'
-export type Category = 'Main course' | 'Rice & Biryani' | 'Breads'
+/** One of CATEGORIES in menu.ts. */
+export type Category = string
 export type PayMethod = 'Cash' | 'UPI' | 'Card'
 export type CallKind = 'Waiter' | 'Bill'
 /** 0 received, 1 preparing, 2 ready, 3 served */
@@ -8,15 +9,19 @@ export type Status = 0 | 1 | 2 | 3
 export interface Dish {
   id: number
   name: string
+  /** Price of the full plate. */
   price: number
+  /** Price of a half plate, for dishes sold that way. */
+  half?: number
   veg: boolean
   category: Category
   soldOut: boolean
   photo?: string
 }
-/** Name and price are copied at order time, so later menu edits never change a bill. */
+/** The name says Half or Full where a dish has both. Name and price are copied at order time, so later menu edits never change a bill. */
 export interface Line {
   dishId: number
+  half?: true
   name: string
   price: number
   qty: number
@@ -89,12 +94,13 @@ export interface State {
   /** Orders placed on one Indian calendar day, for the plan limit. */
   daily: { day: number; count: number }
   /** Prices before the last change to many dishes at once. */
-  undoPrices?: Record<number, number>
+  undoPrices?: Record<string, number>
   /** The orders and bills are made up. */
   demo: boolean
 }
-export type Cart = Record<number, number>
-export type DishInput = Pick<Dish, 'name' | 'price' | 'veg' | 'category'>
+/** Quantity by dish id. A half plate's key ends in h: { 12: 1, '12h': 2 }. */
+export type Cart = Record<string, number>
+export type DishInput = Pick<Dish, 'name' | 'price' | 'half' | 'veg' | 'category'>
 
 export type Action =
   | { type: 'place'; id: string; table: number; cart: Cart; note: string; session: number; total: number; by?: string }

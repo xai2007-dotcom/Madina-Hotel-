@@ -1,5 +1,5 @@
 import { brand } from '../brand.ts'
-import { CATEGORIES, seedMenu } from './menu.ts'
+import { CATEGORIES, isCatering, seedMenu } from './menu.ts'
 import { sampleState } from './sample.ts'
 import { dayOf, money } from './format.ts'
 import type { Action, Cart, Dish, DishInput, Line, Order, PlanId, PriceChange, Role, State, Status } from './types.ts'
@@ -57,8 +57,17 @@ export const emptyState = (): State => ({
 export const linesTotal = (lines: Line[]) => lines.reduce((n, l) => n + l.price * l.qty, 0)
 export const ordersTotal = (orders: Order[]) => orders.reduce((n, o) => n + linesTotal(o.lines), 0)
 export const lineCount = (lines: Line[]) => lines.reduce((n, l) => n + l.qty, 0)
+export const cartKey = (l: Pick<Line, 'dishId' | 'half'>) => (l.half ? `${l.dishId}h` : `${l.dishId}`)
+/** What can be ordered of a dish: half and full, or the one size it has. */
+export const portions = (d: Dish): Omit<Line, 'qty'>[] =>
+  d.half
+    ? [
+        { dishId: d.id, half: true, name: `${d.name} (Half)`, price: d.half },
+        { dishId: d.id, name: `${d.name} (Full)`, price: d.price },
+      ]
+    : [{ dishId: d.id, name: d.name, price: d.price }]
 export const cartLines = (menu: Dish[], cart: Cart): Line[] =>
-  menu.filter((d) => cart[d.id]).map((d) => ({ dishId: d.id, name: d.name, price: d.price, qty: cart[d.id] }))
+  menu.flatMap((d) => portions(d).filter((l) => cart[cartKey(l)]).map((l) => ({ ...l, qty: cart[cartKey(l)] })))
 export const isTable = (s: State, t: number) => Number.isInteger(t) && t >= 1 && t <= s.settings.tables
 export const tableList = (s: State) => Array.from({ length: s.settings.tables }, (_, i) => i + 1)
 export const planOf = (s: State) => PLANS.find((p) => p.id === s.plan)!
@@ -72,10 +81,9 @@ export function billTotals(subtotal: number, discount: number, taxPercent: numbe
 /** Dishes with new prices. The screen previews exactly what the action will save. */
 export function changePrices(menu: Dish[], { direction, unit, value, category }: PriceChange): Dish[] {
   const sign = direction === 'less' ? -1 : 1
+  const change = (price: number) => price + sign * (unit === 'percent' ? Math.round((price * value) / 100) : value)
   return menu.map((d) =>
-    category !== 'All' && d.category !== category
-      ? d
-      : { ...d, price: d.price + sign * (unit === 'percent' ? Math.round((d.price * value) / 100) : value) },
+    category !== 'All' && d.category !== category ? d : { ...d, price: change(d.price), ...(d.half && { half: change(d.half) }) },
   )
 }
 export const sessionOf = (s: State, table: number) => s.sessions[table] ?? 0
@@ -101,7 +109,9 @@ function checkDish(s: State, d: DishInput, id?: number): DishInput {
   if (s.menu.some((x) => x.id !== id && x.name.toLowerCase() === name.toLowerCase())) fail(`${name} is already on the menu.`)
   if (!Number.isInteger(d.price) || d.price < 1 || d.price > MAX_PRICE) fail('Enter a price from ₹1 to ₹9,999, without paise.')
   if (!CATEGORIES.includes(d.category)) fail('Choose a section.')
-  return { name, price: d.price, veg: d.veg === true, category: d.category }
+  const half = d.half || undefined
+  if (half && (!Number.isInteger(half) || half < 1 || half >= d.price)) fail('The half price must be less than the full price.')
+  return { name, price: d.price, half, veg: d.veg === true, category: d.category }
 }
 
 /** The only place state changes. Pure: returns a new state or throws RuleError. */
@@ -120,7 +130,8 @@ export function apply(s: State, role: Role, a: Action, now: number): State {
       const picked = Object.entries(a.cart)
       if (!picked.length) fail('Your cart is empty.')
       for (const [id, qty] of picked) {
-        const dish = s.menu.find((d) => d.id === Number(id)) ?? fail('A dish is no longer on the menu.')
+        const dish = s.menu.find((d) => portions(d).some((l) => cartKey(l) === id)) ?? fail('A dish is no longer on the menu.')
+        if (role === 'guest' && isCatering(dish.category)) fail('Please ask at the counter for catering.')
         if (dish.soldOut) fail(`${dish.name} just sold out. Remove it and try again.`)
         if (!Number.isInteger(qty) || qty < 1 || qty > 99) fail('Choose a quantity from 1 to 99.')
       }
@@ -214,12 +225,20 @@ export function apply(s: State, role: Role, a: Action, now: number): State {
       const { value, unit } = a.change
       if (!Number.isInteger(value) || value < 1 || (unit === 'percent' && value > 90)) fail('Enter a whole number, up to 90%.')
       const menu = changePrices(s.menu, a.change)
-      const bad = menu.find((d) => d.price < 1 || d.price > MAX_PRICE)
+      const bad = menu.flatMap(portions).find((l) => l.price < 1 || l.price > MAX_PRICE)
       if (bad) fail(`${bad.name} would become ${money(bad.price)}. Use a percentage or pick one category.`)
-      return { ...s, menu, undoPrices: Object.fromEntries(s.menu.map((d) => [d.id, d.price])) }
+      return { ...s, menu, undoPrices: Object.fromEntries(s.menu.flatMap(portions).map((l) => [cartKey(l), l.price])) }
     }
     case 'undoPrices':
-      return { ...s, menu: s.menu.map((d) => ({ ...d, price: s.undoPrices?.[d.id] ?? d.price })), undoPrices: undefined }
+      return {
+        ...s,
+        menu: s.menu.map((d) => ({
+          ...d,
+          price: s.undoPrices?.[d.id] ?? d.price,
+          ...(d.half && { half: s.undoPrices?.[`${d.id}h`] ?? d.half }),
+        })),
+        undoPrices: undefined,
+      }
     case 'settings': {
       const next = { ...s.settings }
       for (const [key, value] of Object.entries(a.patch)) {

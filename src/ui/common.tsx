@@ -127,7 +127,7 @@ export function TableBill({ orders, actions, children }: { orders: Order[]; acti
           </div>
           <ul className="lines">
             {o.lines.map((l) => (
-              <li key={l.dishId}><span><b>{l.qty}</b> × {l.name}</span><span>{money(l.price * l.qty)}</span></li>
+              <li key={l.name}><span><b>{l.qty}</b> × {l.name}</span><span>{money(l.price * l.qty)}</span></li>
             ))}
           </ul>
           {o.note && <p className="note">{o.note}</p>}
@@ -151,7 +151,7 @@ export function Ticket({ order, prices = true, children }: { order: Order; price
       </div>
       <ul className="lines">
         {order.lines.map((l) => (
-          <li key={l.dishId}>
+          <li key={l.name}>
             <span>
               <b>{l.qty}</b> × {l.name}
             </span>

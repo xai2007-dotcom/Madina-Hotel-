@@ -51,8 +51,8 @@ Copy everything except `.git`, `node_modules`, `dist`, `.env.local`, `supabase/.
 | File | Change |
 |---|---|
 | `src/brand.ts` | Every field. `id` must be new: apps on the same web address share phone storage |
-| `src/lib/menu.ts` | The dishes. Also `CATEGORIES`, and `Category` in `types.ts`. A dish's position is its id |
-| `src/lib/sample.ts` | Demo orders use dish positions. Check them against the new menu |
+| `src/lib/menu.ts` | The dishes, one per line under `# Section`, with one price or half and full. `CATEGORIES` comes from the sections. Empty the catering list if there is none |
+| `src/lib/sample.ts` | Demo orders name dishes. Check the names against the new menu |
 | `src/lib/engine.ts` | `emptyState`: tables and tax. `PLANS`: subscription prices |
 | `src/styles.css`, `src/pages/Home.tsx` | The new look, step 5 |
 | `public/` | Logo, `icon-192`, `icon-512`, `icon-maskable`, `icon-apple`, `food/hero.webp` |
@@ -95,6 +95,7 @@ Already working, keep all of it:
 - Ring and pop-up on the waiter's phone when an order is ready, and a notification when the phone is locked.
 - Veg and non-veg marks and filters, dish search, sold out switch.
 - Bill history by day with search. Sales reports by day, dish and waiter.
+- Half and full plates, and a separate catering card that only waiters can order from.
 - Menu editing, price change for all items with undo, staff with PINs, daily order limit and subscription plans.
 - Table QR ordering, off until the owner turns it on. Backup, demo data, install on the phone, opens without internet.
 
@@ -103,7 +104,7 @@ Extra features to offer. Pick three that suit the place:
 | Feature | Good for | Needs |
 |---|---|---|
 | Parcel and takeaway orders with a token number | Biryani, fast food | Order type and token next to table |
-| Half and full plate, sizes, add-ons | Mughlai, pizza, cafe | Dish options in menu, order lines and price check |
+| Other sizes, add-ons | Mughlai, pizza, cafe | Dish options in menu, order lines and price check |
 | Split bill, part cash and part UPI | Family places, bars | Several payments per bill |
 | Move or join tables | Large groups | New rule in `engine.ts` |
 | Regular customers with phone number and points | Cafes | Customer table, consent, privacy note |

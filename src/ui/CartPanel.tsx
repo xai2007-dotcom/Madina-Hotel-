@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { cartLines, lineCount, linesTotal, MAX_NOTE, sessionOf } from '../lib/engine'
+import { cartKey, cartLines, lineCount, linesTotal, MAX_NOTE, sessionOf } from '../lib/engine'
 import { money, plural } from '../lib/format'
 import { useHotel } from '../lib/store'
 import type { Cart } from '../lib/types'
@@ -22,7 +22,7 @@ export function useDraft(table: number, role: 'guest' | 'waiter') {
   const { act, busy } = useAct(role)
   const lines = cartLines(hotel.menu, draft.cart)
   // Dishes the owner removed meanwhile drop out of the cart.
-  const cart = Object.fromEntries(lines.map((l) => [l.dishId, l.qty]))
+  const cart = Object.fromEntries(lines.map((l) => [cartKey(l), l.qty]))
   const total = linesTotal(lines)
   const closed = lines.length > 0 && draft.session !== session
   const clear = () => {
@@ -37,7 +37,7 @@ export function useDraft(table: number, role: 'guest' | 'waiter') {
     closed,
     clear,
     count: lineCount(lines),
-    soldOut: hotel.menu.some((d) => d.soldOut && cart[d.id]),
+    soldOut: lines.some((l) => hotel.menu.find((d) => d.id === l.dishId)?.soldOut),
     setCart(cart: Cart) {
       id.current = ''
       setDraft((d) => ({ ...d, cart, session: Object.keys(d.cart).length ? d.session : session }))
@@ -71,12 +71,12 @@ export function CartPanel({ d, already = 0, label, onSent }: {
     <>
       <ul className="dishes">
         {d.lines.map((l) => (
-          <li className="dish" key={l.dishId}>
+          <li className="dish" key={l.name}>
             <div className="grow">
               <b>{l.name}</b>
               <span>{dish(l.dishId).soldOut ? 'Sold out. Please remove.' : money(l.price * l.qty)}</span>
             </div>
-            <Stepper dish={dish(l.dishId)} cart={d.draft.cart} setCart={d.setCart} />
+            <Stepper line={l} soldOut={dish(l.dishId).soldOut} cart={d.draft.cart} setCart={d.setCart} />
           </li>
         ))}
       </ul>

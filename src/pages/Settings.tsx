@@ -5,8 +5,9 @@ import { changePrices, MAX_TABLES, ordersToday, planOf, PLANS, tableList } from 
 import { dateTime, dayLabel, dayOf, money, plural } from '../lib/format'
 import { CATEGORIES } from '../lib/menu'
 import { changePassword, getAllBills, useHotel } from '../lib/store'
-import type { Bill, Category, Dish, DishInput, PriceChange, Settings as SettingsData, Staff } from '../lib/types'
+import type { Bill, Dish, DishInput, PriceChange, Settings as SettingsData, Staff } from '../lib/types'
 import { notify, Print, problem, Sheet, Switch, useAct, useNow, VegMark } from '../ui/common'
+import { priceText } from '../ui/MenuList'
 import { PinInput } from '../ui/Gate'
 import { Qr } from '../ui/Qr'
 
@@ -83,7 +84,7 @@ function MenuSettings() {
                 <li key={d.id} className={d.soldOut ? 'dish off' : 'dish'}>
                   <div className="grow">
                     <b><VegMark veg={d.veg} /> {d.name}</b>
-                    <span>{money(d.price)}{d.soldOut && ', sold out'}</span>
+                    <span>{priceText(d)}{d.soldOut && ', sold out'}</span>
                   </div>
                   <button className="icon" aria-label={`Edit ${d.name}`} onClick={() => setEditing(d)}><Pencil size={18} /></button>
                   <Switch label={`${d.name} available`} on={!d.soldOut} disabled={busy} onChange={(on) => act({ type: 'soldOut', dishId: d.id, value: !on })} />
@@ -169,7 +170,7 @@ function PriceTool() {
 
 function DishForm({ dish, onClose }: { dish?: Dish; onClose: () => void }) {
   const { act, busy } = useAct('owner')
-  const [d, setD] = useState<DishInput>(dish ?? { name: '', price: 0, veg: true, category: 'Main course' })
+  const [d, setD] = useState<DishInput>(dish ?? { name: '', price: 0, veg: true, category: CATEGORIES[0] })
   const save = async (e: FormEvent) => {
     e.preventDefault()
     const ok = await act(dish ? { type: 'dishEdit', dishId: dish.id, dish: d } : { type: 'dishAdd', dish: d }, `${d.name.trim()} saved.`)
@@ -182,15 +183,18 @@ function DishForm({ dish, onClose }: { dish?: Dish; onClose: () => void }) {
           <input required maxLength={60} value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} />
         </label>
         <div className="formrow">
-          <label className="field">Price in ₹
+          <label className="field">Half price (optional)
+            <input inputMode="numeric" value={d.half || ''} onChange={(e) => setD({ ...d, half: Number(e.target.value.replace(/\D/g, '').slice(0, 4)) || undefined })} />
+          </label>
+          <label className="field">{d.half ? 'Full price in ₹' : 'Price in ₹'}
             <input required inputMode="numeric" value={d.price || ''} onChange={(e) => setD({ ...d, price: Number(e.target.value.replace(/\D/g, '').slice(0, 4)) })} />
           </label>
-          <label className="field">Section
-            <select value={d.category} onChange={(e) => setD({ ...d, category: e.target.value as Category })}>
-              {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
-            </select>
-          </label>
         </div>
+        <label className="field">Section
+          <select value={d.category} onChange={(e) => setD({ ...d, category: e.target.value })}>
+            {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
+          </select>
+        </label>
         <fieldset className="methods two">
           <legend>Type</legend>
           {[true, false].map((veg) => (

@@ -81,7 +81,7 @@ function Card({ order: o, button, now }: { order: Order; button: string; now: nu
       {added && <p className="addedtag">Extra for this table</p>}
       <ul className="lines">
         {o.lines.map((l) => (
-          <li key={l.dishId}>
+          <li key={l.name}>
             <span><b>{l.qty}</b> × {l.name}</span>
           </li>
         ))}

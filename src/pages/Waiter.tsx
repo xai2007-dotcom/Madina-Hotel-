@@ -95,7 +95,7 @@ function TableView({ table, onBack }: { table: number; onBack: () => void }) {
         />
       )}
       {adding ? (
-        <MenuList menu={menu} cart={d.draft.cart} setCart={d.setCart} />
+        <MenuList menu={menu} cart={d.draft.cart} setCart={d.setCart} catering />
       ) : (
         <button className="primary" onClick={() => setAdding(true)}>{group.length ? 'Add more to this bill' : 'Add items'}</button>
       )}

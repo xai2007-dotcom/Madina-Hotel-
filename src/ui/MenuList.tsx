@@ -1,49 +1,72 @@
 import { Minus, Plus, Search } from 'lucide-react'
 import { useState } from 'react'
+import { cartKey, portions } from '../lib/engine'
 import { money } from '../lib/format'
-import { CATEGORIES } from '../lib/menu'
-import type { Cart, Dish } from '../lib/types'
+import { CATEGORIES, isCatering } from '../lib/menu'
+import type { Cart, Dish, Line } from '../lib/types'
 import { VegMark } from './common'
 
-export function Stepper({ dish, cart, setCart }: { dish: Dish; cart: Cart; setCart: (c: Cart) => void }) {
-  const qty = cart[dish.id] ?? 0
+export function Stepper({ line, soldOut, cart, setCart }: { line: Omit<Line, 'qty'>; soldOut: boolean; cart: Cart; setCart: (c: Cart) => void }) {
+  const key = cartKey(line)
+  const qty = cart[key] ?? 0
   const change = (by: number) => {
-    const next = { ...cart, [dish.id]: Math.min(99, qty + by) }
-    if (!next[dish.id]) delete next[dish.id]
+    const next = { ...cart, [key]: Math.min(99, qty + by) }
+    if (!next[key]) delete next[key]
     setCart(next)
   }
   if (!qty)
     return (
-      <button className="add" disabled={dish.soldOut} aria-label={`Add ${dish.name}`} onClick={() => change(1)}>
-        {dish.soldOut ? 'Sold out' : <>Add <Plus size={16} /></>}
+      <button className="add" disabled={soldOut} aria-label={`Add ${line.name}`} onClick={() => change(1)}>
+        {soldOut ? 'Sold out' : <>Add <Plus size={16} /></>}
       </button>
     )
   return (
     <div className="step">
-      <button aria-label={`Remove one ${dish.name}`} onClick={() => change(-1)}>
+      <button aria-label={`Remove one ${line.name}`} onClick={() => change(-1)}>
         <Minus size={17} />
       </button>
       <b key={qty} aria-live="polite">{qty}</b>
-      <button aria-label={`Add one more ${dish.name}`} disabled={dish.soldOut || qty >= 99} onClick={() => change(1)}>
+      <button aria-label={`Add one more ${line.name}`} disabled={soldOut || qty >= 99} onClick={() => change(1)}>
         <Plus size={17} />
       </button>
     </div>
   )
 }
 
-export function MenuList({ menu, cart, setCart }: { menu: Dish[]; cart?: Cart; setCart?: (c: Cart) => void }) {
+const title = (c: string) => c.replace(/^Catering: /, '')
+export const priceText = (d: Dish) => (d.half ? `Half ${money(d.half)}, Full ${money(d.price)}` : money(d.price))
+
+export function MenuList({ menu, cart, setCart, catering = false }: {
+  menu: Dish[]
+  cart?: Cart
+  setCart?: (c: Cart) => void
+  /** Offer the catering card next to the restaurant's. */
+  catering?: boolean
+}) {
+  const [card, setCard] = useState(false) // true is the catering card
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState<string>('All')
   const [diet, setDiet] = useState<boolean>() // true is veg, false is non-veg
   const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+  const sections = CATEGORIES.filter((c) => isCatering(c) === card)
   const shown = menu.filter(
     (d) =>
+      isCatering(d.category) === card &&
       (diet === undefined || d.veg === diet) &&
       (category === 'All' || d.category === category) &&
       words.every((w) => d.name.toLowerCase().includes(w)),
   )
   return (
     <>
+      {catering && (
+        <div className="cards">
+          {[false, true].map((c) => (
+            <button key={String(c)} aria-pressed={card === c} onClick={() => { setCard(c); setCategory('All') }}>
+              {c ? 'Catering' : 'Restaurant'}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="filters">
         <div className="row">
           <label className="search">
@@ -59,31 +82,38 @@ export function MenuList({ menu, cart, setCart }: { menu: Dish[]; cart?: Cart; s
           ))}
         </div>
         <div className="chips">
-          {['All', ...CATEGORIES].map((c) => (
+          {['All', ...sections].map((c) => (
             <button key={c} className="chip" aria-pressed={category === c} onClick={() => setCategory(c)}>
-              {c}
+              {title(c)}
             </button>
           ))}
         </div>
       </div>
       {!shown.length && <p className="empty">No dish matches. Try another word or clear the filters.</p>}
-      {CATEGORIES.map((c) => {
+      {sections.map((c) => {
         const dishes = shown.filter((d) => d.category === c)
         return (
           dishes.length > 0 && (
             <section key={c}>
-              <h2>{c}</h2>
+              <h2>{title(c)}</h2>
               <ul className="dishes">
                 {dishes.map((d) => (
-                  <li key={d.id} className={d.soldOut ? 'dish off' : 'dish'}>
+                  <li key={d.id} className={`dish${d.soldOut ? ' off' : ''}${cart && d.half ? ' two' : ''}`}>
                     {d.photo && <img src={d.photo} width="76" height="76" alt="" loading="lazy" />}
                     <div className="grow">
                       <b>
                         <VegMark veg={d.veg} /> {d.name}
                       </b>
-                      <span>{money(d.price)}</span>
+                      {!(cart && d.half) && <span>{priceText(d)}</span>}
                     </div>
-                    {cart && setCart ? <Stepper dish={d} cart={cart} setCart={setCart} /> : d.soldOut && <span className="muted">Sold out</span>}
+                    {cart && setCart
+                      ? portions(d).map((l) => (
+                          <div className="portion" key={l.name}>
+                            {d.half && <span>{l.half ? 'Half' : 'Full'} <b>{money(l.price)}</b></span>}
+                            <Stepper line={l} soldOut={d.soldOut} cart={cart} setCart={setCart} />
+                          </div>
+                        ))
+                      : d.soldOut && <span className="muted">Sold out</span>}
                   </li>
                 ))}
               </ul>
