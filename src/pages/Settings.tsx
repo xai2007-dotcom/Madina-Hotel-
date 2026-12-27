@@ -1,5 +1,6 @@
 import { ArrowLeft, ChevronRight, Pencil, Plus, Printer, Trash2, Undo2 } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
+import { brand } from '../brand'
 import { changePrices, MAX_TABLES, ordersToday, planOf, PLANS, tableList } from '../lib/engine'
 import { dateTime, dayLabel, dayOf, money, plural } from '../lib/format'
 import { CATEGORIES } from '../lib/menu'
@@ -371,7 +372,7 @@ function BillSettings() {
 const tableUrl = (t: number) => `${location.origin}${location.pathname}#/table/${t}`
 const QrCard = ({ table }: { table: number }) => (
   <div className="qr">
-    <h2>Madina Hotel</h2>
+    <h2>{brand.name}</h2>
     <Qr text={tableUrl(table)} label={`QR code for table ${table}`} />
     <b className="big">Table {table}</b>
     <p>Scan to see the menu and order</p>
@@ -470,10 +471,10 @@ function DataSettings() {
   }
   const csv = (bills: Bill[]) => {
     const rows = bills.map((b) => [b.no, dateTime(b.paidAt).replace(',', ''), dayLabel(dayOf(b.paidAt), { year: 'numeric' }), b.table, b.subtotal, b.discount, b.tax, b.amount, b.method])
-    download(`madina-bills-${today()}.csv`, 'text/csv', [['Bill', 'Date', 'Year', 'Table', 'Subtotal', 'Discount', 'Tax', 'Collected', 'Paid by'], ...rows].map((r) => r.join()).join('\n'))
+    download(`${brand.id}-bills-${today()}.csv`, 'text/csv', [['Bill', 'Date', 'Year', 'Table', 'Subtotal', 'Discount', 'Tax', 'Collected', 'Paid by'], ...rows].map((r) => r.join()).join('\n'))
   }
   const backup = (bills: Bill[]) =>
-    download(`madina-backup-${today()}.json`, 'application/json', JSON.stringify({ menu: hotel.menu, settings: hotel.settings, orders: hotel.orders, bills }))
+    download(`${brand.id}-backup-${today()}.json`, 'application/json', JSON.stringify({ menu: hotel.menu, settings: hotel.settings, orders: hotel.orders, bills }))
   return (
     <>
       <section className="card">

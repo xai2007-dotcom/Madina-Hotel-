@@ -1,11 +1,12 @@
 import { ChartColumn, History as HistoryIcon, Printer, ReceiptText, Search, Settings as SettingsIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { brand } from '../brand'
 import { billTotals, linesTotal, mergeLines, ordersTotal, sessionOf, tableList } from '../lib/engine'
 import { matchBill } from '../lib/billSearch'
 import { clock, dateTime, dayLabel, dayOf, money, plural } from '../lib/format'
 import { getBills, useHotel, useReport } from '../lib/store'
 import type { Bill, PayMethod } from '../lib/types'
-import { Calls, notify, Print, Sheet, Ticket, useAct } from '../ui/common'
+import { Calls, notify, Print, Sheet, TableBill, useAct } from '../ui/common'
 import { StaffBar } from '../ui/Gate'
 import { Qr } from '../ui/Qr'
 import { Settings, Usage } from './Settings'
@@ -169,26 +170,23 @@ function Bills() {
           const group = orders.filter((o) => o.table === t)
           const waiting = group.filter((o) => o.status !== 3).length
           return (
-            <section className="card" key={t}>
-              <div className="row">
-                <h2>Table {t}</h2>
-                <b className="big">{money(ordersTotal(group))}</b>
-              </div>
-              {group.map((o) => (
-                <Ticket key={o.id} order={o}>
-                  {o.status === 0 && (
+            <TableBill
+              key={t}
+              orders={group}
+              actions={(o) =>
+                  o.status === 0 && (
                     <button className="quiet" disabled={busy} onClick={() => confirm(`Cancel order #${o.no}?`) && act({ type: 'cancel', id: o.id }, `Order #${o.no} cancelled.`)}>
                       Cancel order
                     </button>
-                  )}
-                </Ticket>
-              ))}
+                  )
+              }
+            >
               {waiting ? (
                 <p className="muted">{plural(waiting, 'order')} still to be served.</p>
               ) : (
                 <button className="primary" onClick={() => setPaying(t)}>Settle bill</button>
               )}
-            </section>
+            </TableBill>
           )
         })}
       </div>
@@ -211,7 +209,7 @@ function Settle({ table, onClose }: { table: number; onClose: () => void }) {
   const discount = discountUnit === '%' ? Math.round((subtotal * Number(discountText)) / 100) : Number(discountText)
   const bill = billTotals(subtotal, discount, taxPercent)
   const valid = discount <= subtotal
-  const upi = `upi://pay?${new URLSearchParams({ pa: upiId, pn: 'Madina Hotel', am: bill.amount.toFixed(2), cu: 'INR', tn: `Table ${table}` }).toString().replaceAll('+', '%20')}`
+  const upi = `upi://pay?${new URLSearchParams({ pa: upiId, pn: brand.name, am: bill.amount.toFixed(2), cu: 'INR', tn: `Table ${table}` }).toString().replaceAll('+', '%20')}`
   const gone = !group.length || session !== sessionOf(hotel, table)
   return (
     <Sheet title={`Settle table ${table}`} onClose={onClose}>
@@ -285,7 +283,7 @@ function Receipt({ bill }: { bill: Bill }) {
   const { settings, demo } = useHotel()
   return (
     <div className="receipt">
-      <h1>Madina Hotel</h1>
+      <h1>{brand.name}</h1>
       <p>{settings.address}</p>
       {settings.phone && <p>Phone {settings.phone}</p>}
       {settings.gstin && <p>GSTIN {settings.gstin}</p>}

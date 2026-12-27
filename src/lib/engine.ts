@@ -1,3 +1,4 @@
+import { brand } from '../brand.ts'
 import { CATEGORIES, seedMenu } from './menu.ts'
 import { sampleState } from './sample.ts'
 import { dayOf, money } from './format.ts'
@@ -27,8 +28,6 @@ const ALLOWED: Record<Role, Action['type'][]> = {
   ],
 }
 
-const ADDRESS =
-  'Shop No. 1, 2 & 3, Kumud Apartment, Near Jama Masjid, Din Dayal Nagar, Vasai West, Palghar - 401202, Maharashtra'
 
 export const emptyState = (): State => ({
   menu: seedMenu(),
@@ -43,7 +42,7 @@ export const emptyState = (): State => ({
     qrOrdering: false,
     tables: 12,
     taxPercent: 0,
-    address: ADDRESS,
+    address: brand.address,
     phone: '',
     gstin: '',
     upiId: '',

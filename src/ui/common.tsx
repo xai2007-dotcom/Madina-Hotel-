@@ -1,7 +1,8 @@
 import { BellRing, Check, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { linesTotal, RuleError, STATUS } from '../lib/engine'
+import { brand } from '../brand'
+import { linesTotal, ordersTotal, RuleError, STATUS } from '../lib/engine'
 import { clock, money } from '../lib/format'
 import { isQuick, send, useHotel } from '../lib/store'
 import type { Action, Order, Role } from '../lib/types'
@@ -90,7 +91,7 @@ export function Header({ sub, children }: { sub: string; children?: ReactNode })
         <a className="brand" href="#/">
           <img src="./logo.png" width="44" height="44" alt="" />
           <span>
-            Madina Hotel<small>{sub}</small>
+            {brand.name}<small>{sub}</small>
           </span>
         </a>
         {children}
@@ -107,6 +108,36 @@ export const VegMark = ({ veg }: { veg: boolean }) => (
 export const StatusTag = ({ order }: { order: Order }) => (
   <span className={`tag s${order.status}`}>{STATUS[order.status]}</span>
 )
+
+/** Everything a table has ordered, as the one bill it will pay. Later orders join it until it is settled. */
+export function TableBill({ orders, actions, children }: { orders: Order[]; actions: (o: Order) => ReactNode; children?: ReactNode }) {
+  return (
+    <section className="card tablebill">
+      <div className="row">
+        <h2>Table {orders[0].table} bill</h2>
+        <b className="big">{money(ordersTotal(orders))}</b>
+      </div>
+      {orders.length > 1 && <p className="muted">{orders.length} orders, one bill</p>}
+      {orders.map((o, i) => (
+        <div className="round" key={o.id}>
+          <div className="row">
+            <b>{i ? 'Added' : 'First order'} <span className="muted">#{o.no}</span></b>
+            <span className="muted">{o.by ?? o.source}, {clock(o.placedAt)}</span>
+            <StatusTag order={o} />
+          </div>
+          <ul className="lines">
+            {o.lines.map((l) => (
+              <li key={l.dishId}><span><b>{l.qty}</b> × {l.name}</span><span>{money(l.price * l.qty)}</span></li>
+            ))}
+          </ul>
+          {o.note && <p className="note">{o.note}</p>}
+          {actions(o)}
+        </div>
+      ))}
+      {children}
+    </section>
+  )
+}
 
 export function Ticket({ order, prices = true, children }: { order: Order; prices?: boolean; children?: ReactNode }) {
   return (

@@ -1,5 +1,6 @@
 import { BellRing, ReceiptText, ShoppingBag, Utensils } from 'lucide-react'
 import { useState } from 'react'
+import { brand } from '../brand'
 import { billTotals, lineCount, ordersTotal, STATUS } from '../lib/engine'
 import { money, plural } from '../lib/format'
 import { useHotel } from '../lib/store'
@@ -44,7 +45,7 @@ export function Customer({ table }: { table: number }) {
   }
   return (
     <>
-      <Header sub="Vasai West">
+      <Header sub={brand.area}>
         <div className="tablebadge" aria-label={`Table ${table}`}>
           <small>Table</small>
           {table}
@@ -66,7 +67,7 @@ export function Customer({ table }: { table: number }) {
                 <img src="./food/hero.webp" alt="" />
                 <div>
                   <h1>
-                    <span>Madina Hotel</span>
+                    <span>{brand.name}</span>
                     What will you have?
                   </h1>
                   <CallButton table={table} kind="Waiter" />
@@ -84,6 +85,7 @@ export function Customer({ table }: { table: number }) {
             <h1 className="page">Table {table} orders</h1>
             {mine.length ? (
               <>
+                {mine.length > 1 && <p className="muted">{mine.length} orders, one bill</p>}
                 {mine.map((o) => (
                   <Ticket key={o.id} order={o}>
                     <Progress order={o} />

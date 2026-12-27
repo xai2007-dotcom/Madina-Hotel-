@@ -47,8 +47,13 @@ npm run dev
 
 `npm test` checks the ordering and billing rules. `npm run build` writes a static site to `dist/`.
 
+## Another restaurant
+
+`BLUEPRINT.md` explains how to build a separate app for another restaurant from this one.
+
 ## Code
 
+- `src/brand.ts`: the restaurant's name, address and colour
 - `src/lib/engine.ts`: every rule for orders and bills, as one pure function
 - `src/lib/store.ts`: reading, writing, login and live updates
 - `supabase/migrations/`: tables and database functions

@@ -156,6 +156,16 @@ textarea { display: block; width: 100%; margin-top: 6px; padding: 10px 12px; bor
 .readyalert p { margin: 4px 0 12px; }
 .readyalert .primary { min-height: 60px; font-size: 1.15rem; }
 
+/* One bill per table */
+.tablebill { margin-bottom: 16px; }
+.tablebill h2 { margin: 0; }
+.tablebill > .muted { margin-block: 2px 0; }
+.round { border-top: 1px dashed #a9b8ae; margin-top: 12px; padding-top: 12px; }
+.round > .row { flex-wrap: wrap; gap: 4px 12px; }
+.round .lines { margin: 6px 0; }
+.tablebill > button { margin-top: 14px; }
+.addedtag { display: inline-block; margin: 6px 0 0; padding: 2px 10px; border-radius: 6px; background: var(--gold); color: #3d2a05; font-weight: 600; }
+
 /* Tickets */
 .lines li { position: relative; display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; font-variant-numeric: tabular-nums; }
 .ticket .lines { margin: 8px 0; }

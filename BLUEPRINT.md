@@ -1,0 +1,166 @@
+# Restaurant app blueprint
+
+Is app se kisi bhi dusre restaurant ka app banane ka tareeka.
+
+## Aapko bas yeh karna hai
+
+1. Naya khali GitHub repo banao, aur Claude Code mein is repo ke saath woh bhi jodo.
+2. Naya khali Supabase project banao (region: Mumbai) aur connector mein jodo.
+3. Yeh likho, bas naam badal kar:
+
+> **BLUEPRINT.md padho aur "RESTAURANT KA NAAM, AREA" ke liye app banao.**
+
+Ho sake to saath mein do: menu card ki photo, logo, pata, aur kitni tables hain. Jo nahi doge, Claude dhoondhega ya
+poochega. **Prices hamesha restaurant se check karwana.**
+
+---
+
+## Steps for Claude
+
+The user is not technical. Do the technical work yourself, answer in short simple Hinglish, and ask at most one round
+of questions, only for what you could not find.
+
+### 1. Keep it separate
+
+One restaurant is one repository and one Supabase project. Never write to another restaurant's repository or database.
+Check which project the connector points at before every database change.
+
+### 2. Learn about the restaurant
+
+From the name and area, look up the address, cuisine, opening hours, signature dishes, price level and what its signboard
+and interior look like. Then settle these with the user:
+
+| Need | If it is missing |
+|---|---|
+| Menu with prices, veg or non-veg | Ask for a photo of the menu card. Never invent dishes or prices |
+| Logo | Draw a simple wordmark. Do not copy one from the web without permission |
+| Address, phone, GSTIN | Use what you found and mark it "please check" |
+| Number of tables | 12 |
+| Food photos | Leave out. Only use photos the restaurant owns |
+| Extra features | Propose three from the list below |
+
+### 3. Show the plan and wait
+
+One short message: the look in two sentences, the features, the menu source, what will be created in Supabase. Start after
+the user says yes.
+
+### 4. Copy and rename
+
+Copy everything except `.git`, `node_modules`, `dist`, `.env.local`, `supabase/.temp` and `supabase/migrations/`.
+
+| File | Change |
+|---|---|
+| `src/brand.ts` | Every field. `id` must be new: apps on the same web address share phone storage |
+| `src/lib/menu.ts` | The dishes. Also `CATEGORIES`, and `Category` in `types.ts`. A dish's position is its id |
+| `src/lib/sample.ts` | Demo orders use dish positions. Check them against the new menu |
+| `src/lib/engine.ts` | `emptyState`: tables and tax. `PLANS`: subscription prices |
+| `src/styles.css`, `src/pages/Home.tsx` | The new look, step 5 |
+| `public/` | Logo, `icon-192`, `icon-512`, `icon-maskable`, `icon-apple`, `food/hero.webp` |
+| `public/sw.js` | The `CACHE` name |
+| `.github/workflows/deploy.yml` | Branch, project URL, publishable key |
+| `supabase/config.jsonc`, `package.json`, `README.md` | Name |
+
+Then search the code for `madina`, `vasai` and the old project reference. Nothing may be left.
+
+### 5. Give it its own look
+
+It must not look like Madina Hotel with other colours. Take the idea from the restaurant itself, then change all of these:
+
+- **Colours:** the variables at the top of `styles.css`, and `themeColor` in `brand.ts`. Text contrast at least 4.5 to 1.
+- **Lettering:** another display font, with one that covers the local script.
+- **Home page:** another layout and one moving detail that belongs to this place. Madina has a pot whose lid lifts.
+- **Table shape:** Madina uses arches. Use a shape from this restaurant.
+- **Corners, borders, spacing:** one consistent choice.
+
+| Kind of place | A direction to start from |
+|---|---|
+| Mughlai, biryani | Copper, deep maroon, lattice pattern, rising steam |
+| South Indian | Banana leaf green, white, brass, kolam lines that draw themselves |
+| Punjabi dhaba | Truck art colours, painted signboard lettering, highway stripes |
+| Coastal, seafood | Sea blue, sand, fishing net lines, a slow wave |
+| Cafe, bakery | Cream, coffee brown, handwritten chalkboard, a filling cup |
+| Chinese, Asian | Black, red lacquer, paper lantern that sways |
+| Pizza, fast food | Bright red and yellow, bold rounded type, checked paper |
+
+Keep: buttons at least 44px high, no sideways scrolling at 320px, motion off when the phone asks for less motion, and fast
+short animations. Slow phones are normal here.
+
+### 6. Features
+
+Already working, keep all of it:
+
+- Owner, waiter and kitchen screens. The owner can open every section.
+- One bill per table: later orders join it until it is settled. Discount, tax, UPI QR, printed receipt.
+- Kitchen columns, new order sound, "Extra for this table" tag.
+- Ring and pop-up on the waiter's phone when an order is ready.
+- Veg and non-veg marks and filters, dish search, sold out switch.
+- Bill history by day with search. Sales reports by day, dish and waiter.
+- Menu editing, price change for all items with undo, staff with PINs, daily order limit and subscription plans.
+- Table QR ordering, off until the owner turns it on. Backup, demo data, install on the phone, opens without internet.
+
+Extra features to offer. Pick three that suit the place:
+
+| Feature | Good for | Needs |
+|---|---|---|
+| Notification when the phone is locked | Large floors | Table for phone addresses, web push from the function |
+| Parcel and takeaway orders with a token number | Biryani, fast food | Order type and token next to table |
+| Half and full plate, sizes, add-ons | Mughlai, pizza, cafe | Dish options in menu, order lines and price check |
+| Split bill, part cash and part UPI | Family places, bars | Several payments per bill |
+| Move or join tables | Large groups | New rule in `engine.ts` |
+| Regular customers with phone number and points | Cafes | Customer table, consent, privacy note |
+| Stock count that marks a dish sold out | Seafood, daily specials | Count on dish, reduced when ordering |
+| Happy hour or lunch prices by time | Cafes, bars | Price rule checked on the server |
+| Marathi, Hindi and English screens | Everyone | Text file per language |
+| Table booking | Fine dining | Booking table and owner screen |
+| Expense entry and daily profit | Small owners | Expense table and report |
+| Daily summary to the owner | Busy owners | Scheduled job, message service |
+
+Rules for a new feature: put the rule in `engine.ts`, write a test, save it in the database, and let the server check it.
+A check that is only on the phone does not count.
+
+### 7. Database
+
+Before anything reaches the project, tell the user in plain words what will be created and wait for an OK.
+
+1. Apply `supabase/migrations/*_hotel.sql` from Madina Hotel, plus changes for new features.
+2. Apply the menu: `npm run -s seed` prints the SQL from `brand.ts` and `menu.ts`.
+3. Save both as migration files, named with the versions the project gives them.
+4. Deploy the `hotel` function with `verify_jwt` off. It checks people itself. It imports from `src/`, so deploy it again
+   after any change to `engine.ts`, or the phone and the server will follow different rules.
+5. In `src/lib/store.ts` set `forceFunctionRegion` to the project's region. A function far from its database is slow.
+6. Run the security advisor. Expected notes: tables in `private` without policies, and the `hotel_*` functions that the app
+   is meant to call.
+
+Never ask for a secret key or password in chat, and never put one in the code. The app only needs the project URL and the
+publishable key.
+
+### 8. Test before going live
+
+- `npm test` and `npm run build`.
+- Three separate browser windows as owner, waiter and kitchen: log in, order, cook, ring, serve, **order again on the same
+  table, settle one bill**, find it in history, print.
+- Wrong price, wrong PIN five times, 20 orders at once, a guest trying owner actions. All must be refused or handled.
+- Widths 320, 390 and 1280. No sideways scrolling.
+- The same waiter to kitchen order on the real project with temporary staff. Remove them afterwards.
+
+### 9. Go live
+
+1. The user turns on Pages: repository Settings, Pages, Source: GitHub Actions. Then push.
+2. The user creates the owner under Authentication, Users, with Auto Confirm on. Then:
+   `insert into private.owners select id from auth.users where email = '...';`
+   Without this nobody can log in, so do it before handing over.
+3. The owner adds waiters and kitchen staff in Settings.
+4. Open the live address and check every screen.
+
+### 10. Tell the user
+
+The address, what was tested and what was not, which prices still need checking, and that Supabase's free plan keeps no
+backups, can pause an unused project and limits how many projects are active. For a paying restaurant suggest the paid plan.
+
+## Mistakes already made once
+
+- Slow taps: every step waited for the server. Quick changes now show at once and are sent behind. Orders and payments wait.
+- The phone and the database disagreed on the day. Days are always counted in Indian time.
+- `Map.groupBy` and other new browser features are missing on older phones.
+- Sound needs one tap after the app opens. That is a browser rule, so show a button for it.
+- Two people changing the same order: the server saves only if nothing changed since it looked, else it checks again.

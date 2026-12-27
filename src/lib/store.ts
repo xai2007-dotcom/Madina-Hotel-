@@ -1,4 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
+import { brand } from '../brand.ts'
 import { apply, emptyState, RuleError } from './engine.ts'
 import { supabase } from './supabase.ts'
 import type { Action, Bill, PayMethod, Role, State } from './types.ts'
@@ -21,9 +22,9 @@ export interface Report {
   week: { day: number; count: number; amount: number }[]
 }
 
-const TOKEN = 'madina-hotel:staff'
+const TOKEN = `${brand.id}:staff`
 const guest: Me = { role: 'guest', name: '' }
-const CACHE = 'madina-hotel:view1'
+const CACHE = `${brand.id}:view1`
 /** What the server last said. */
 let base: View = { ...emptyState(), menu: [], me: guest, status: 'loading' }
 /** Quick changes already shown on screen that the server has not confirmed yet. */

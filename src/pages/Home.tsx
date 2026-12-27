@@ -1,5 +1,6 @@
 import { ArrowRight, BookOpen, ChefHat, ConciergeBell, Download, LayoutDashboard } from 'lucide-react'
 import { useState } from 'react'
+import { brand } from '../brand'
 import { tableList } from '../lib/engine'
 import { install, useInstall } from '../lib/install'
 import { useHotel } from '../lib/store'
@@ -63,8 +64,8 @@ export function Home({ badTable }: { badTable: boolean }) {
       <div className="signboard">
         <Pot />
         <h1>
-          Madina Hotel
-          <span lang="mr">मदिना हॉटेल</span>
+          {brand.name}
+          <span lang={brand.localLang}>{brand.localName}</span>
         </h1>
         <address>{hotel.settings.address}</address>
       </div>

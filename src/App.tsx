@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { brand } from './brand'
 import { isTable } from './lib/engine'
 import { Customer } from './pages/Customer'
 import { Home } from './pages/Home'
@@ -29,7 +30,7 @@ export function App() {
   useEffect(() => watchTable(page === 'table' ? table : null), [page, table])
   const titles: Record<string, string> = { waiter: 'Waiter', kitchen: 'Kitchen', menu: 'Menu', owner: 'Owner', table: `Table ${arg}` }
   useEffect(() => {
-    document.title = titles[page] ? `${titles[page]} | Madina Hotel` : 'Madina Hotel'
+    document.title = titles[page] ? `${titles[page]} | ${brand.name}` : brand.name
   })
 
   return (

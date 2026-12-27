@@ -1,11 +1,12 @@
 import { LogOut } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
+import { brand } from '../brand'
 import { loginOwner, loginStaff, logout, useHotel } from '../lib/store'
 import { Header, notify, problem } from './common'
 
 type Section = 'owner' | 'waiter' | 'kitchen'
 const TITLE = { owner: 'Owner', waiter: 'Waiter', kitchen: 'Kitchen' }
-const NAME = 'madina-hotel:name'
+const NAME = `${brand.id}:name`
 
 export const PinInput = ({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) => (
   <label className="field">

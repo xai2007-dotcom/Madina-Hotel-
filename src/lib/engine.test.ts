@@ -211,4 +211,14 @@ describe('settings and data', () => {
     for (const patch of [{ evil: 1 }, { taxPercent: '5' }, { address: 'x'.repeat(201) }])
       expect(() => run(emptyState(), 'owner', { type: 'settings', patch: patch as never })).toThrow('not valid')
   })
+  it('joins later orders into the one bill for the table', () => {
+    let s = run(emptyState(), 'waiter', place('a', { 0: 1 }, 210))
+    for (const from of [0, 1, 2] as const) s = run(s, 'kitchen', { type: 'advance', id: 'a', from })
+    s = run(s, 'waiter', place('b', { 0: 2 }, 420))
+    const settle = { type: 'settle', id: 'x', table: s.orders[0].table, orderIds: ['a', 'b'], method: 'Cash', discount: 0, total: 630 } as const
+    expect(() => run(s, 'owner', { ...settle, orderIds: ['a'], total: 210 })).toThrow()
+    for (const from of [0, 1, 2] as const) s = run(s, 'kitchen', { type: 'advance', id: 'b', from })
+    s = run(s, 'owner', settle as never)
+    expect([s.bills.length, s.bills[0].amount, s.bills[0].orders.length, s.orders.length]).toEqual([1, 630, 2, 0])
+  })
 })

@@ -68,6 +68,8 @@ export function Kitchen() {
 
 function Card({ order: o, button, now }: { order: Order; button: string; now: number }) {
   const { act, busy } = useAct('kitchen')
+  const { orders } = useHotel()
+  const added = orders.some((x) => x.table === o.table && x.no < o.no)
   const mins = Math.max(0, Math.floor((now - o.placedAt) / 60_000))
   return (
     <article className="kcard">
@@ -76,6 +78,7 @@ function Card({ order: o, button, now }: { order: Order; button: string; now: nu
         <span>#{o.no}</span>
         <span className={mins >= 20 ? 'age late' : 'age'}>{mins < 1 ? 'Just now' : `${mins} min`}</span>
       </div>
+      {added && <p className="addedtag">Extra for this table</p>}
       <ul className="lines">
         {o.lines.map((l) => (
           <li key={l.dishId}>

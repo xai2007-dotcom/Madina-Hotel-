@@ -1,10 +1,11 @@
 import { BellRing, Check } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { brand } from '../brand'
 import { play } from '../lib/sound'
 import { useHotel } from '../lib/store'
 import { Sheet, useAct } from './common'
 
-const SEEN = 'madina-hotel:ready-seen'
+const SEEN = `${brand.id}:ready-seen`
 const readSeen = (): string[] => JSON.parse(sessionStorage.getItem(SEEN) ?? '[]')
 
 /** Rings until the waiter answers when the kitchen finishes an order they took, or one a customer sent. */
