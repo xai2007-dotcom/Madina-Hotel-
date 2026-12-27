@@ -211,6 +211,7 @@ Bill | Bill | बिल
 Time | Time | समय
 Amount | Amount | रकम
 Print receipt | Receipt print karo | रसीद प्रिंट करें
+PDF or other printer | PDF ya dusra printer | PDF या दूसरा प्रिंटर
 Try again | Phir try karo | फिर कोशिश करें
 Searching… | Dhoond rahe hain… | खोज रहे हैं…
 Loading… | Load ho raha hai… | लोड हो रहा है…

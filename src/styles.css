@@ -424,11 +424,14 @@ button:active:not(:disabled), .door:active, .arch:active, .extras > a:active { t
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+@page receipt { margin: 4mm; }
+.printing-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 @media print {
   body.printing #root { display: none; }
   .print { display: block; }
   .print .qrs { grid-template-columns: 1fr 1fr; }
   .print .qr { border: 1px solid #000; padding: 16px; break-inside: avoid; }
-  .receipt { width: 72mm; font-size: 12px; text-align: center; }
+  .receipt { page: receipt; width: 72mm; max-width: 100%; font-size: 16px; font-weight: 600; color: #000; text-align: center; }
+  .receipt .muted, .receipt h1 { color: #000; }
   :root { background: #fff; }
 }

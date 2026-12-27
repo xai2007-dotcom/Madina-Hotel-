@@ -6,6 +6,7 @@ import { matchBill } from '../lib/billSearch'
 import { clock, dateTime, dayLabel, dayOf, money, plural } from '../lib/format'
 import { ask, dishText, getLang } from '../lib/lang'
 import { getBills, useHotel, useReport } from '../lib/store'
+import { onAndroid, printNow } from '../lib/receipt'
 import type { Bill, PayMethod } from '../lib/types'
 import { Calls, notify, OnlineOrder, Print, Sheet, TableBill, useAct } from '../ui/common'
 import { StaffBar } from '../ui/Gate'
@@ -316,6 +317,29 @@ function Receipt({ bill }: { bill: Bill }) {
   )
 }
 
+/** On Android the receipt goes straight to the printer. Elsewhere, or for a PDF, the phone's print window opens. */
+function PrintReceipt({ bill, onWindow }: { bill: Bill; onWindow: () => void }) {
+  const { settings, demo } = useHotel()
+  const [busy, setBusy] = useState(false)
+  if (!onAndroid) return <button onClick={onWindow}><Printer size={18} /> Print receipt</button>
+  const run = async () => {
+    setBusy(true)
+    // A second tap while the first is on its way would print twice.
+    setTimeout(() => setBusy(false), 3000)
+    try {
+      await printNow(bill, settings, demo)
+    } catch {
+      onWindow()
+    }
+  }
+  return (
+    <div className="printing-row">
+      <button className="go" disabled={busy} onClick={run}><Printer size={18} /> Print receipt</button>
+      <button className="quiet" onClick={onWindow}>PDF or other printer</button>
+    </div>
+  )
+}
+
 const PAGE = 30
 
 function History() {
@@ -395,7 +419,7 @@ function History() {
               </ul>
               <Totals bill={b} />
               {b.table === 0 && <div className="row total"><span>{placeName(b.orders[0])}</span><b>{money(b.amount)}</b></div>}
-              <button onClick={() => setPrinting(b)}><Printer size={18} /> Print receipt</button>
+              <PrintReceipt bill={b} onWindow={() => setPrinting(b)} />
             </details>
           ))}
         </section>
