@@ -12,6 +12,8 @@ export const brand = {
   localLang: 'mr',
   area: 'Vasai West',
   address: 'Shop No. 1, 2 & 3, Kumud Apartment, Near Jama Masjid, Din Dayal Nagar, Vasai West, Palghar - 401202, Maharashtra',
+  /** Swiggy and Zomato orders typed in by a waiter. Needs the online_orders migration. */
+  onlineOrders: false,
   /** Browser bar and splash screen. Same as --deep in styles.css. */
   themeColor: '#073b32',
 }

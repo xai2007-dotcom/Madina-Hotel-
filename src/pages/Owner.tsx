@@ -4,12 +4,15 @@ import { brand } from '../brand'
 import { billTotals, linesTotal, mergeLines, ONLINE_APPS, ordersTotal, placeName, sessionOf, tableList } from '../lib/engine'
 import { matchBill } from '../lib/billSearch'
 import { clock, dateTime, dayLabel, dayOf, money, plural } from '../lib/format'
+import { ask, dishText, getLang } from '../lib/lang'
 import { getBills, useHotel, useReport } from '../lib/store'
 import type { Bill, PayMethod } from '../lib/types'
 import { Calls, notify, OnlineOrder, Print, Sheet, TableBill, useAct } from '../ui/common'
 import { StaffBar } from '../ui/Gate'
 import { Qr } from '../ui/Qr'
 import { Settings, Usage } from './Settings'
+
+const dates = () => (getLang() === 'hi' ? 'hi-IN' : 'en-IN')
 
 const TABS = { Overview: ChartColumn, Bills: ReceiptText, History: HistoryIcon, Settings: SettingsIcon }
 type Tab = keyof typeof TABS
@@ -85,14 +88,14 @@ function Overview() {
           <h2>Collected, last 7 days</h2>
           <div className="bars">
             {week.map((d, i) => (
-              <button key={d.day} className="bar" aria-label={`${dayLabel(d.day, { weekday: 'long', day: 'numeric', month: 'long' })}: ${money(d.amount)}, ${plural(d.count, 'bill')}`}>
+              <button key={d.day} className="bar" aria-label={`${dayLabel(d.day, { weekday: 'long', day: 'numeric', month: 'long' }, dates())}: ${money(d.amount)}, ${plural(d.count, 'bill')}`}>
                 <span className="tip">{money(d.amount)}<br />{plural(d.count, 'bill')}</span>
                 {/* Label only today and the best day; the rest show on hover or tap. */}
                 <span className="plot">
                   {(i === 6 || i === best) && d.amount > 0 && <small>{money(d.amount)}</small>}
                   <i style={{ height: `${(d.amount / peak) * 82}%` }} />
                 </span>
-                {i === 6 ? 'Today' : dayLabel(d.day, { weekday: 'short' })}
+                {i === 6 ? 'Today' : dayLabel(d.day, { weekday: 'short' }, dates())}
               </button>
             ))}
           </div>
@@ -103,11 +106,11 @@ function Overview() {
             {(['Cash', 'UPI', 'Card'] as PayMethod[]).map((m) => (
               <li key={m}><span>{m}</span><b>{money(report?.methods[m] ?? 0)}</b></li>
             ))}
-            {ONLINE_APPS.map((m) => (
+            {brand.onlineOrders && ONLINE_APPS.map((m) => (
               <li key={m}><span>{m}</span><b>{money(report?.methods[m] ?? 0)}</b></li>
             ))}
           </ul>
-          <p className="muted">Swiggy and Zomato pay you later, after their commission.</p>
+          {brand.onlineOrders && <p className="muted">Swiggy and Zomato pay you later, after their commission.</p>}
         </section>
         <section className="card">
           <h2>Most ordered</h2>
@@ -115,7 +118,7 @@ function Overview() {
             <ul className="lines rank">
               {top.map(({ name, qty }) => (
                 <li key={name}>
-                  <span>{name}</span><b>{qty}</b>
+                  <span>{dishText(name)}</span><b>{qty}</b>
                   <i style={{ width: `${(qty / top[0].qty) * 100}%` }} />
                 </li>
               ))}
@@ -181,7 +184,7 @@ function Bills() {
               orders={group}
               actions={(o) =>
                   o.status === 0 && (
-                    <button className="quiet" disabled={busy} onClick={() => confirm(`Cancel order #${o.no}?`) && act({ type: 'cancel', id: o.id }, `Order #${o.no} cancelled.`)}>
+                    <button className="quiet" disabled={busy} onClick={() => ask(`Cancel order #${o.no}?`) && act({ type: 'cancel', id: o.id }, `Order #${o.no} cancelled.`)}>
                       Cancel order
                     </button>
                   )
@@ -232,7 +235,7 @@ function Settle({ table, onClose }: { table: number; onClose: () => void }) {
         <>
           <ul className="lines">
             {lines.map((l) => (
-              <li key={`${l.dishId}@${l.price}`}><span><b>{l.qty}</b> × {l.name}</span><span>{money(l.price * l.qty)}</span></li>
+              <li key={`${l.dishId}@${l.price}`}><span><b>{l.qty}</b> × {dishText(l.name)}</span><span>{money(l.price * l.qty)}</span></li>
             ))}
           </ul>
           <div className="discount">
@@ -297,13 +300,13 @@ function Receipt({ bill }: { bill: Bill }) {
   return (
     <div className="receipt">
       <h1>{brand.name}</h1>
-      <p>{settings.address}</p>
+      <p translate="no">{settings.address}</p>
       {settings.phone && <p>Phone {settings.phone}</p>}
       {settings.gstin && <p>GSTIN {settings.gstin}</p>}
       <p>Bill {bill.no}, {placeName(bill.orders[0])}<br />{dateTime(bill.paidAt)}</p>
       <ul className="lines">
         {mergeLines(bill.orders).map((l) => (
-          <li key={`${l.dishId}@${l.price}`}><span>{l.qty} × {l.name}</span><span>{money(l.price * l.qty)}</span></li>
+          <li key={`${l.dishId}@${l.price}`}><span>{l.qty} × {dishText(l.name)}</span><span>{money(l.price * l.qty)}</span></li>
         ))}
       </ul>
       <Totals bill={bill} />
@@ -374,7 +377,7 @@ function History() {
       </label>
       {[...days].map(([day, list]) => (
         <section key={day} className="card billtable">
-          <h2>{day === today ? 'Today' : day === today - 1 ? 'Yesterday' : dayLabel(day, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</h2>
+          <h2>{day === today ? 'Today' : day === today - 1 ? 'Yesterday' : dayLabel(day, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }, dates())}</h2>
           <div className="cols muted" aria-hidden="true"><span>Bill</span><span>Table</span><span>Time</span><span>Paid by</span><span>Amount</span></div>
           {list.map((b) => (
             <details key={b.id}>
@@ -387,7 +390,7 @@ function History() {
               </summary>
               <ul className="lines">
                 {mergeLines(b.orders).map((l) => (
-                  <li key={`${l.dishId}@${l.price}`}><span><b>{l.qty}</b> × {l.name}</span><span>{money(l.price * l.qty)}</span></li>
+                  <li key={`${l.dishId}@${l.price}`}><span><b>{l.qty}</b> × {dishText(l.name)}</span><span>{money(l.price * l.qty)}</span></li>
                 ))}
               </ul>
               <Totals bill={b} />

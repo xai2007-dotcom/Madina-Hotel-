@@ -4,7 +4,7 @@ import { brand } from '../brand'
 import { tableList } from '../lib/engine'
 import { install, useInstall } from '../lib/install'
 import { useHotel } from '../lib/store'
-import { Sheet } from '../ui/common'
+import { LangPicker, Sheet } from '../ui/common'
 
 /** The logo's pot. The lid lifts and lets steam out on load, and again on every tap. */
 function Pot() {
@@ -62,12 +62,13 @@ export function Home({ badTable }: { badTable: boolean }) {
   return (
     <main className="home">
       <div className="signboard">
+        <LangPicker named />
         <Pot />
         <h1>
           {brand.name}
           <span lang={brand.localLang}>{brand.localName}</span>
         </h1>
-        <address>{hotel.settings.address}</address>
+        <address translate="no">{hotel.settings.address}</address>
       </div>
       <div className="wrap doors">
         {badTable && <p className="note">That table does not exist. Please ask a waiter.</p>}

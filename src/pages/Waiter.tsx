@@ -1,7 +1,9 @@
 import { ArrowLeft, Check, Plus } from 'lucide-react'
 import { useState } from 'react'
+import { brand } from '../brand'
 import { isTable, ONLINE_APPS, ordersTotal, placeName, tableList } from '../lib/engine'
 import { money, plural } from '../lib/format'
+import { ask } from '../lib/lang'
 import { useHotel } from '../lib/store'
 import type { OnlineApp, Order } from '../lib/types'
 import { CartPanel, useDraft } from '../ui/CartPanel'
@@ -39,11 +41,11 @@ function Floor({ onPick, onOnline }: { onPick: (t: number) => void; onOnline: (a
   return (
     <>
       <LockedPhone />
-      <div className="onlineadd">
+      {brand.onlineOrders && <div className="onlineadd">
         {ONLINE_APPS.map((app) => (
           <button key={app} className={`app ${app}`} onClick={() => { onOnline(app); scrollTo(0, 0) }}><Plus size={18} /> {app} order</button>
         ))}
-      </div>
+      </div>}
       {orders.filter((o) => o.online).map((o) => <OnlineOrder key={o.id} order={o}><OrderAction order={o} /></OnlineOrder>)}
       <h1 className="page">Tables</h1>
       <div className="arches floor">
@@ -81,7 +83,7 @@ function OrderAction({ order: o }: { order: Order }) {
       </button>
     )
   return o.status === 0 && (
-    <button className="quiet" disabled={busy} onClick={() => confirm(`Cancel order #${o.no}?`) && act({ type: 'cancel', id: o.id }, `Order #${o.no} cancelled.`)}>
+    <button className="quiet" disabled={busy} onClick={() => ask(`Cancel order #${o.no}?`) && act({ type: 'cancel', id: o.id }, `Order #${o.no} cancelled.`)}>
       Cancel order
     </button>
   )
@@ -101,7 +103,7 @@ function OnlineView({ app, onBack }: { app: OnlineApp; onBack: () => void }) {
   return (
     <>
       <div className="row head">
-        <button onClick={() => (!d.count || confirm(`Discard this ${app} order?`)) && onBack()}><ArrowLeft size={18} /> Tables</button>
+        <button onClick={() => (!d.count || ask(`Discard this ${app} order?`)) && onBack()}><ArrowLeft size={18} /> Tables</button>
         <h1 className="page">{app} order</h1>
       </div>
       <MenuList menu={menu} cart={d.draft.cart} setCart={d.setCart} />
@@ -137,7 +139,7 @@ function TableView({ table, onBack }: { table: number; onBack: () => void }) {
   const d = useDraft(table, 'waiter')
   const group = orders.filter((o) => o.table === table)
   const back = () => {
-    if (d.count && !confirm(`Discard the unsent items for table ${table}?`)) return
+    if (d.count && !ask(`Discard the unsent items for table ${table}?`)) return
     onBack()
   }
   return (

@@ -1,6 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { cartKey, cartLines, lineCount, linesTotal, MAX_NOTE, sessionOf } from '../lib/engine'
 import { money, plural } from '../lib/format'
+import { dishText } from '../lib/lang'
 import { useHotel } from '../lib/store'
 import type { Cart, Online } from '../lib/types'
 import { useAct } from './common'
@@ -77,7 +78,7 @@ export function CartPanel({ d, already = 0, label, online, missing, children, on
         {d.lines.map((l) => (
           <li className="dish" key={l.name}>
             <div className="grow">
-              <b>{l.name}</b>
+              <b>{dishText(l.name)}</b>
               <span>{dish(l.dishId).soldOut ? 'Sold out. Please remove.' : money(l.price * l.qty)}</span>
             </div>
             <Stepper line={l} soldOut={dish(l.dishId).soldOut} cart={d.draft.cart} setCart={d.setCart} />

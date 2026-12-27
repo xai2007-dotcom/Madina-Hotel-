@@ -1,9 +1,10 @@
-import { BellRing, Check, X } from 'lucide-react'
+import { BellRing, Check, Languages, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { brand } from '../brand'
 import { linesTotal, ordersTotal, placeName, RuleError, STATUS } from '../lib/engine'
 import { clock, money } from '../lib/format'
+import { dishText, getLang, LANGS, setLang, type Lang } from '../lib/lang'
 import { isQuick, send, useHotel } from '../lib/store'
 import type { Action, Order, Role } from '../lib/types'
 
@@ -80,6 +81,16 @@ export function useNow(every = 15_000) {
   return now
 }
 
+/** English, Hinglish or Hindi, kept on this phone. */
+export const LangPicker = ({ named = false }: { named?: boolean }) => (
+  <label className={named ? 'lang named' : 'lang'}>
+    <Languages size={20} />
+    <select aria-label="Language" value={getLang()} onChange={(e) => setLang(e.target.value as Lang)}>
+      {LANGS.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+    </select>
+  </label>
+)
+
 export function Header({ sub, children }: { sub: string; children?: ReactNode }) {
   const { demo, status } = useHotel()
   const warning = status === 'offline'
@@ -94,6 +105,7 @@ export function Header({ sub, children }: { sub: string; children?: ReactNode })
             {brand.name}<small>{sub}</small>
           </span>
         </a>
+        <LangPicker />
         {children}
       </div>
       {warning && <p className={status === 'offline' ? 'demo off' : 'demo'} role="status">{warning}</p>}
@@ -127,10 +139,10 @@ export function TableBill({ orders, actions, children }: { orders: Order[]; acti
           </div>
           <ul className="lines">
             {o.lines.map((l) => (
-              <li key={l.name}><span><b>{l.qty}</b> × {l.name}</span><span>{money(l.price * l.qty)}</span></li>
+              <li key={l.name}><span><b>{l.qty}</b> × {dishText(l.name)}</span><span>{money(l.price * l.qty)}</span></li>
             ))}
           </ul>
-          {o.note && <p className="note">{o.note}</p>}
+          {o.note && <p className="note" translate="no">{o.note}</p>}
           {actions(o)}
         </div>
       ))}
@@ -148,8 +160,8 @@ export function OnlineOrder({ order: o, children }: { order: Order; children?: R
         <StatusTag order={o} />
         <b>{money(o.online!.amount)}</b>
       </div>
-      <p>{o.lines.map((l) => `${l.qty} × ${l.name}`).join(', ')}</p>
-      {o.note && <p className="note">{o.note}</p>}
+      <p>{o.lines.map((l) => `${l.qty} × ${dishText(l.name)}`).join(', ')}</p>
+      {o.note && <p className="note" translate="no">{o.note}</p>}
       {children}
     </section>
   )
@@ -169,13 +181,13 @@ export function Ticket({ order, prices = true, children }: { order: Order; price
         {order.lines.map((l) => (
           <li key={l.name}>
             <span>
-              <b>{l.qty}</b> × {l.name}
+              <b>{l.qty}</b> × {dishText(l.name)}
             </span>
             {prices && <span>{money(l.price * l.qty)}</span>}
           </li>
         ))}
       </ul>
-      {order.note && <p className="note">{order.note}</p>}
+      {order.note && <p className="note" translate="no">{order.note}</p>}
       {prices && (
         <div className="row total">
           <span>Order total</span>

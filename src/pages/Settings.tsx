@@ -4,6 +4,7 @@ import { brand } from '../brand'
 import { changePrices, MAX_TABLES, ordersToday, placeName, planOf, PLANS, tableList } from '../lib/engine'
 import { dateTime, dayLabel, dayOf, money, plural } from '../lib/format'
 import { CATEGORIES } from '../lib/menu'
+import { ask, dishText, t } from '../lib/lang'
 import { changePassword, getAllBills, useHotel } from '../lib/store'
 import type { Bill, Dish, DishInput, PriceChange, Settings as SettingsData, Staff } from '../lib/types'
 import { notify, Print, problem, Sheet, Switch, useAct, useNow, VegMark } from '../ui/common'
@@ -63,7 +64,7 @@ function MenuSettings() {
   const [query, setQuery] = useState('')
   const [editing, setEditing] = useState<Dish | 'new'>()
   const { act, busy } = useAct('owner')
-  const shown = menu.filter((d) => d.name.toLowerCase().includes(query.trim().toLowerCase()))
+  const shown = menu.filter((d) => `${d.name} ${dishText(d.name)}`.toLowerCase().includes(query.trim().toLowerCase()))
   return (
     <>
       <PriceTool />
@@ -78,12 +79,12 @@ function MenuSettings() {
         const list = shown.filter((d) => d.category === c)
         return list.length > 0 && (
           <section key={c}>
-            <h2>{c}</h2>
+            <h2>{dishText(c)}</h2>
             <ul className="dishes">
               {list.map((d) => (
                 <li key={d.id} className={d.soldOut ? 'dish off' : 'dish'}>
                   <div className="grow">
-                    <b><VegMark veg={d.veg} /> {d.name}</b>
+                    <b><VegMark veg={d.veg} /> {dishText(d.name)}</b>
                     <span>{priceText(d)}{d.soldOut && ', sold out'}</span>
                   </div>
                   <button className="icon" aria-label={`Edit ${d.name}`} onClick={() => setEditing(d)}><Pencil size={18} /></button>
@@ -117,7 +118,7 @@ function PriceTool() {
       <form
         onSubmit={async (e) => {
           e.preventDefault()
-          if (!confirm(`${direction === 'less' ? 'Reduce' : 'Increase'} ${plural(changed.length, 'price')} by ${amount}?`)) return
+          if (!ask(`${direction === 'less' ? 'Reduce' : 'Increase'} ${plural(changed.length, 'price')} by ${amount}?`)) return
           if (await act({ type: 'bulkPrice', change }, `${plural(changed.length, 'price')} changed.`)) setText('')
         }}
       >
@@ -140,7 +141,7 @@ function PriceTool() {
           <label className="field">For
             <select value={category} onChange={(e) => setCategory(e.target.value as typeof category)}>
               <option value="All">All items</option>
-              {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
+              {CATEGORIES.map((c) => <option key={c} value={c}>{dishText(c)}</option>)}
             </select>
           </label>
         </div>
@@ -148,7 +149,7 @@ function PriceTool() {
           <ul className="lines">
             {examples.map((d) => (
               <li key={d.id}>
-                <span>{d.name}</span>
+                <span>{dishText(d.name)}</span>
                 <span><s>{money(menu.find((m) => m.id === d.id)!.price)}</s> <b>{money(d.price)}</b></span>
               </li>
             ))}
@@ -159,7 +160,7 @@ function PriceTool() {
         </button>
       </form>
       {undoPrices && (
-        <button className="quiet" disabled={busy} onClick={() => confirm('Put back every price from before the last change?') && act({ type: 'undoPrices' }, 'Old prices are back.')}>
+        <button className="quiet" disabled={busy} onClick={() => ask('Put back every price from before the last change?') && act({ type: 'undoPrices' }, 'Old prices are back.')}>
           <Undo2 size={18} /> Undo the last price change
         </button>
       )}
@@ -192,7 +193,7 @@ function DishForm({ dish, onClose }: { dish?: Dish; onClose: () => void }) {
         </div>
         <label className="field">Section
           <select value={d.category} onChange={(e) => setD({ ...d, category: e.target.value })}>
-            {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
+            {CATEGORIES.map((c) => <option key={c} value={c}>{dishText(c)}</option>)}
           </select>
         </label>
         <fieldset className="methods two">
@@ -206,7 +207,7 @@ function DishForm({ dish, onClose }: { dish?: Dish; onClose: () => void }) {
         <button className="primary" disabled={busy}>Save item</button>
       </form>
       {dish && (
-        <button className="quiet" disabled={busy} onClick={async () => confirm(`Remove ${dish.name} from the menu? Old bills keep it.`) && (await act({ type: 'dishRemove', dishId: dish.id }, `${dish.name} removed.`)) && onClose()}>
+        <button className="quiet" disabled={busy} onClick={async () => ask(`Remove ${dish.name} from the menu? Old bills keep it.`) && (await act({ type: 'dishRemove', dishId: dish.id }, `${dish.name} removed.`)) && onClose()}>
           <Trash2 size={18} /> Remove from menu
         </button>
       )}
@@ -271,7 +272,7 @@ function StaffForm({ person, onClose }: { person?: Staff; onClose: () => void })
         <button className="primary" disabled={busy}>Save</button>
       </form>
       {person && (
-        <button className="quiet" disabled={busy} onClick={async () => confirm(`Remove ${person.name}?`) && (await act({ type: 'staffRemove', id }, `${person.name} removed.`)) && onClose()}>
+        <button className="quiet" disabled={busy} onClick={async () => ask(`Remove ${person.name}?`) && (await act({ type: 'staffRemove', id }, `${person.name} removed.`)) && onClose()}>
           <Trash2 size={18} /> Remove person
         </button>
       )}
@@ -496,7 +497,7 @@ function DataSettings() {
         {hotel.demo ? (
           <>
             <p>Clears all orders and bills so you can start fresh. Your menu, staff and settings stay.</p>
-            <button disabled={busy} onClick={() => confirm('Clear all orders and bills?') && act({ type: 'reset' }, 'Ready to start.')}>Remove demo data</button>
+            <button disabled={busy} onClick={() => ask('Clear all orders and bills?') && act({ type: 'reset' }, 'Ready to start.')}>Remove demo data</button>
           </>
         ) : (
           <>
@@ -509,7 +510,7 @@ function DataSettings() {
         <section className="card">
           <h2>Clear orders and bills</h2>
           <p>Removes all sales history. Download a backup first. Your menu, staff and settings stay.</p>
-          <button className="danger" disabled={busy} onClick={() => prompt('This deletes every order and bill for good. Type DELETE to continue.') === 'DELETE' && act({ type: 'reset' }, 'Orders and bills cleared.')}>
+          <button className="danger" disabled={busy} onClick={() => prompt(t('This deletes every order and bill for good. Type DELETE to continue.')) === 'DELETE' && act({ type: 'reset' }, 'Orders and bills cleared.')}>
             Clear orders and bills
           </button>
         </section>

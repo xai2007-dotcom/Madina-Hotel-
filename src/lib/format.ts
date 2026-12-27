@@ -8,4 +8,4 @@ export const dateTime = (t: number) => show(t, { day: 'numeric', month: 'short',
 
 /** Day number in Indian time, so "today" is the hotel's day on any device. */
 export const dayOf = (t: number) => Math.floor((t + 19_800_000) / 86_400_000)
-export const dayLabel = (day: number, o: Intl.DateTimeFormatOptions) => show(day * 86_400_000, o)
+export const dayLabel = (day: number, o: Intl.DateTimeFormatOptions, lang = 'en-IN') => new Date(day * 86_400_000).toLocaleString(lang, { timeZone: IST, ...o })

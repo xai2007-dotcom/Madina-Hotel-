@@ -7,6 +7,7 @@ import { MenuPage } from './pages/Menu'
 import { Kitchen } from './pages/Kitchen'
 import { Owner } from './pages/Owner'
 import { Waiter } from './pages/Waiter'
+import { useLang } from './lib/lang'
 import { useHotel, watchTable } from './lib/store'
 import { Toasts } from './ui/common'
 import { Connecting, Gate } from './ui/Gate'
@@ -15,6 +16,7 @@ const readPath = () => location.hash.replace(/^#\/?/, '').split('/')
 
 export function App() {
   const hotel = useHotel()
+  useLang()
   const [path, setPath] = useState(readPath)
   useEffect(() => {
     const on = () => {

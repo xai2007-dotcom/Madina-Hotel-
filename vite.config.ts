@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { brand } from './src/brand.ts'
@@ -26,4 +27,9 @@ const branding: Plugin = {
 }
 
 // Relative base, so the build works on any host or sub-folder.
-export default defineConfig({ base: './', plugins: [react(), branding] })
+// Screens are drawn through src/i18n, which translates their text.
+export default defineConfig({
+  base: './',
+  plugins: [react({ jsxImportSource: '#i18n' }), branding],
+  resolve: { alias: { '#i18n': fileURLToPath(new URL('./src/i18n', import.meta.url)) } },
+})

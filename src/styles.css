@@ -9,7 +9,7 @@
   --soft: #55685f;
   --line: #d9e0d6;
   --chilli: #a8321c;
-  --sign: Marcellus, Georgia, serif;
+  --sign: Marcellus, Mukta, Georgia, serif;
   font: 17px/1.45 Mukta, system-ui, sans-serif;
   color: var(--ink);
   background: var(--paper);
@@ -200,6 +200,27 @@ textarea { display: block; width: 100%; margin-top: 6px; padding: 10px 12px; bor
 .call span { flex: 1; }
 .call small { margin-left: 8px; white-space: nowrap; }
 .ghost, .brand { white-space: nowrap; }
+
+/* Language: only the icon in the top bar, the name too on the home page */
+.lang { position: relative; flex: none; display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 46px; min-height: 44px; border: 1px solid #ffffff55; border-radius: 10px; color: #fff; }
+.lang select { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; min-height: 0; }
+.lang:focus-within { outline: 3px solid #d08a1c; }
+.lang option { color: #14261f; }
+.signboard .lang { position: absolute; top: 14px; right: 14px; padding-left: 12px; }
+.lang.named select { position: static; opacity: 1; width: auto; border: 0; background: none; color: #fff; }
+.top .brand { min-width: 0; }
+.top .brand small { overflow: hidden; text-overflow: ellipsis; }
+.top .brand span { min-width: 0; }
+.signboard { position: relative; }
+.doors { position: relative; }
+@media (max-width: 480px) { .signboard .lang { position: static; width: max-content; margin: -6px 0 6px auto; } }
+@media (max-width: 360px) {
+  .kitchen .brand img, .top .brand img { display: none; }
+  .stages button { padding-inline: 8px; }
+  .top .brand { gap: 8px; }
+  .top .tools { gap: 6px; }
+  .top .ghost { padding-inline: 11px; }
+}
 
 /* Swiggy and Zomato */
 .Swiggy { --app: #b84700; }

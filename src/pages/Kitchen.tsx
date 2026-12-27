@@ -1,6 +1,7 @@
 import { Volume2, VolumeX } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { placeName } from '../lib/engine'
+import { dishText } from '../lib/lang'
 import { play } from '../lib/sound'
 import { useHotel } from '../lib/store'
 import type { Order, Status } from '../lib/types'
@@ -94,11 +95,11 @@ function Card({ order: o, button, now }: { order: Order; button: string; now: nu
       <ul className="lines">
         {o.lines.map((l) => (
           <li key={l.name}>
-            <span><b>{l.qty}</b> × {l.name}</span>
+            <span><b>{l.qty}</b> × {dishText(l.name)}</span>
           </li>
         ))}
       </ul>
-      {o.note && <p className="note">{o.note}</p>}
+      {o.note && <p className="note" translate="no">{o.note}</p>}
       <button className="primary" disabled={busy} onClick={() => act({ type: 'advance', id: o.id, from: o.status })}>
         {o.online && o.status === 2 ? 'Given to rider' : button}
       </button>

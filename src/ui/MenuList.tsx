@@ -2,6 +2,7 @@ import { Minus, Plus, Search } from 'lucide-react'
 import { useState } from 'react'
 import { cartKey, portions } from '../lib/engine'
 import { money } from '../lib/format'
+import { dishText } from '../lib/lang'
 import { CATEGORIES, isCatering } from '../lib/menu'
 import type { Cart, Dish, Line } from '../lib/types'
 import { VegMark } from './common'
@@ -33,7 +34,7 @@ export function Stepper({ line, soldOut, cart, setCart }: { line: Omit<Line, 'qt
   )
 }
 
-const title = (c: string) => c.replace(/^Catering: /, '')
+const title = (c: string) => dishText(c.replace(/^Catering: /, ''))
 export const priceText = (d: Dish) => (d.half ? `Half ${money(d.half)}, Full ${money(d.price)}` : money(d.price))
 
 export function MenuList({ menu, cart, setCart, catering = false }: {
@@ -54,7 +55,7 @@ export function MenuList({ menu, cart, setCart, catering = false }: {
       isCatering(d.category) === card &&
       (diet === undefined || d.veg === diet) &&
       (category === 'All' || d.category === category) &&
-      words.every((w) => d.name.toLowerCase().includes(w)),
+      words.every((w) => `${d.name} ${dishText(d.name)}`.toLowerCase().includes(w)),
   )
   return (
     <>
@@ -102,7 +103,7 @@ export function MenuList({ menu, cart, setCart, catering = false }: {
                     {d.photo && <img src={d.photo} width="76" height="76" alt="" loading="lazy" />}
                     <div className="grow">
                       <b>
-                        <VegMark veg={d.veg} /> {d.name}
+                        <VegMark veg={d.veg} /> {dishText(d.name)}
                       </b>
                       {!(cart && d.half) && <span>{priceText(d)}</span>}
                     </div>
