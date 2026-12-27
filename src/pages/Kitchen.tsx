@@ -17,6 +17,7 @@ const chime = (audio: AudioContext) => play(audio, [880, 1175], 0.18, 0.35)
 export function Kitchen() {
   const { orders } = useHotel()
   const now = useNow()
+  const [stage, setStage] = useState<Status>(0) // the one column a phone shows
   // Browsers only allow sound after a tap, so the alert has to be switched on.
   const [audio, setAudio] = useState<AudioContext>()
   const newest = Math.max(0, ...orders.map((o) => o.no))
@@ -45,11 +46,21 @@ export function Kitchen() {
       <main className="wrap wide">
         <Calls role="kitchen" />
         <h1 className="sr">Kitchen orders</h1>
+        <div className="stages">
+          {COLUMNS.map((c) => {
+            const count = orders.filter((o) => o.status === c.status).length
+            return (
+              <button key={c.status} aria-pressed={stage === c.status} className={c.status === 0 && count ? 'waiting' : ''} onClick={() => { setStage(c.status); scrollTo(0, 0) }}>
+                {c.title} <b>{count}</b>
+              </button>
+            )
+          })}
+        </div>
         <div className="columns">
           {COLUMNS.map((c) => {
             const list = orders.filter((o) => o.status === c.status)
             return (
-              <section key={c.status} className={`col s${c.status}`}>
+              <section key={c.status} className={`col s${c.status}${stage === c.status ? ' on' : ''}`}>
                 <h2>
                   {c.title} <span>{list.length}</span>
                 </h2>

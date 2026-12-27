@@ -217,6 +217,7 @@ textarea { display: block; width: 100%; margin-top: 6px; padding: 10px 12px; bor
 .switcher { display: flex; justify-content: center; gap: 6px; background: var(--deep); padding: 10px 12px; }
 .switcher a { flex: 0 1 140px; text-align: center; padding: 9px 12px; border-radius: 10px; color: #fff; text-decoration: none; border: 1px solid #ffffff55; }
 .switcher [aria-current] { background: #fff; color: var(--deep); }
+.stages { display: none; }
 .kitchen .top .wrap { width: min(1500px, 100% - 32px); }
 .card > .total:first-child { border: 0; padding: 0; margin-top: 0; }
 
@@ -362,7 +363,7 @@ button:active:not(:disabled), .door:active, .arch:active, .extras > a:active { t
   .floor .arch { min-height: 132px; font-size: .92rem; }
   .brand { font-size: 1.25rem; }
 }
-/* Phones: sections sit at the thumb, kitchen stages swipe sideways */
+/* Phones: sections sit at the thumb, the kitchen shows one stage at a time */
 @media (max-width: 700px) {
   .tabs { position: fixed; inset: auto 0 0; z-index: 6; border: 0; border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); overflow: visible; }
   .tabs .wrap { width: 100%; gap: 0; }
@@ -380,10 +381,13 @@ button:active:not(:disabled), .door:active, .arch:active, .extras > a:active { t
   .doors > nav:first-of-type { gap: 12px; }
   .door:not(.owner) { flex-direction: column; align-items: flex-start; gap: 10px; min-height: 148px; padding: 18px; }
   .door.owner { min-height: 164px; padding: 22px; gap: 18px; }
-  .kitchen main { width: 100%; padding-inline: 0; }
-  .kitchen .calls { margin-inline: 16px; }
-  .columns { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 16px; padding-inline: 16px; }
-  .columns .col { flex: 0 0 84%; scroll-snap-align: start; min-height: 60vh; }
+  .stages { display: flex; gap: 6px; position: sticky; top: 0; z-index: 5; padding: 10px 0; background: #052821; }
+  .stages button { flex: 1 1 auto; padding: 0 8px; min-height: 52px; border: 1px solid #ffffff40; background: none; color: #fff; }
+  .stages button b { color: var(--gold); margin-left: 3px; }
+  .stages .waiting { border-color: var(--gold); }
+  .stages button[aria-pressed='true'], .stages button[aria-pressed='true'] b { background: var(--gold); color: #3d2a05; }
+  .columns { display: block; }
+  .columns .col:not(.on), .columns h2 { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
