@@ -95,6 +95,7 @@ Already working, keep all of it:
 - Ring and pop-up on the waiter's phone when an order is ready, and a notification when the phone is locked.
 - Veg and non-veg marks and filters, dish search, sold out switch.
 - Bill history by day with search. Sales reports by day, dish and waiter.
+- Swiggy and Zomato orders typed in by a waiter: kitchen, rider handover, own totals. Not an automatic link to their apps.
 - Half and full plates, and a separate catering card that only waiters can order from.
 - Menu editing, price change for all items with undo, staff with PINs, daily order limit and subscription plans.
 - Table QR ordering, off until the owner turns it on. Backup, demo data, install on the phone, opens without internet.

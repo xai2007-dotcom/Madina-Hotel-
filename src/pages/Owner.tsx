@@ -1,12 +1,12 @@
 import { ChartColumn, History as HistoryIcon, Printer, ReceiptText, Search, Settings as SettingsIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { brand } from '../brand'
-import { billTotals, linesTotal, mergeLines, ordersTotal, sessionOf, tableList } from '../lib/engine'
+import { billTotals, linesTotal, mergeLines, ONLINE_APPS, ordersTotal, placeName, sessionOf, tableList } from '../lib/engine'
 import { matchBill } from '../lib/billSearch'
 import { clock, dateTime, dayLabel, dayOf, money, plural } from '../lib/format'
 import { getBills, useHotel, useReport } from '../lib/store'
 import type { Bill, PayMethod } from '../lib/types'
-import { Calls, notify, Print, Sheet, TableBill, useAct } from '../ui/common'
+import { Calls, notify, OnlineOrder, Print, Sheet, TableBill, useAct } from '../ui/common'
 import { StaffBar } from '../ui/Gate'
 import { Qr } from '../ui/Qr'
 import { Settings, Usage } from './Settings'
@@ -17,7 +17,7 @@ type Tab = keyof typeof TABS
 export function Owner() {
   const { orders } = useHotel()
   const [tab, setTab] = useState<Tab>('Overview')
-  const tables = new Set(orders.map((o) => o.table)).size
+  const tables = new Set(orders.filter((o) => !o.online).map((o) => o.table)).size
   return (
     <>
       <StaffBar section="owner" />
@@ -77,7 +77,7 @@ function Overview() {
         <div className="lead"><dt>Collected</dt><dd>{report ? money(collected) : '…'}</dd></div>
         <div><dt>Bills closed</dt><dd>{report ? count : '…'}</dd></div>
         <div><dt>Average bill</dt><dd>{count ? money(Math.round(collected / count)) : '–'}</dd></div>
-        <div><dt>Unpaid right now</dt><dd>{money(ordersTotal(orders))}</dd></div>
+        <div><dt>Unpaid right now</dt><dd>{money(ordersTotal(orders.filter((o) => !o.online)))}</dd></div>
       </dl>
       <div className="card usagebox"><Usage /></div>
       <div className="split">
@@ -103,7 +103,11 @@ function Overview() {
             {(['Cash', 'UPI', 'Card'] as PayMethod[]).map((m) => (
               <li key={m}><span>{m}</span><b>{money(report?.methods[m] ?? 0)}</b></li>
             ))}
+            {ONLINE_APPS.map((m) => (
+              <li key={m}><span>{m}</span><b>{money(report?.methods[m] ?? 0)}</b></li>
+            ))}
           </ul>
+          <p className="muted">Swiggy and Zomato pay you later, after their commission.</p>
         </section>
         <section className="card">
           <h2>Most ordered</h2>
@@ -154,7 +158,9 @@ function Overview() {
 }
 
 function Bills() {
-  const { orders } = useHotel()
+  const hotel = useHotel()
+  const orders = hotel.orders.filter((o) => !o.online)
+  const online = hotel.orders.filter((o) => o.online)
   const [paying, setPaying] = useState(0)
   const tables = [...new Set(orders.map((o) => o.table))].sort((a, b) => a - b)
   const { act, busy } = useAct('owner')
@@ -190,6 +196,13 @@ function Bills() {
           )
         })}
       </div>
+      {online.length > 0 && (
+        <>
+          <h2>Online orders</h2>
+          <p className="muted">These close by themselves when the rider takes them.</p>
+          <div className="grid">{online.map((o) => <OnlineOrder key={o.id} order={o} />)}</div>
+        </>
+      )}
       {paying > 0 && <Settle table={paying} onClose={() => setPaying(0)} />}
     </>
   )
@@ -287,7 +300,7 @@ function Receipt({ bill }: { bill: Bill }) {
       <p>{settings.address}</p>
       {settings.phone && <p>Phone {settings.phone}</p>}
       {settings.gstin && <p>GSTIN {settings.gstin}</p>}
-      <p>Bill {bill.no}, Table {bill.table}<br />{dateTime(bill.paidAt)}</p>
+      <p>Bill {bill.no}, {placeName(bill.orders[0])}<br />{dateTime(bill.paidAt)}</p>
       <ul className="lines">
         {mergeLines(bill.orders).map((l) => (
           <li key={`${l.dishId}@${l.price}`}><span>{l.qty} × {l.name}</span><span>{money(l.price * l.qty)}</span></li>
@@ -367,7 +380,7 @@ function History() {
             <details key={b.id}>
               <summary className="cols">
                 <b><span className="sr">Bill </span>{b.no}</b>
-                <span><span className="sr">Table </span>{b.table}</span>
+                <span><span className="sr">Table </span>{b.table || '–'}</span>
                 <span>{clock(b.paidAt)}</span>
                 <span>{b.method}</span>
                 <b>{money(b.amount)}</b>
@@ -378,6 +391,7 @@ function History() {
                 ))}
               </ul>
               <Totals bill={b} />
+              {b.table === 0 && <div className="row total"><span>{placeName(b.orders[0])}</span><b>{money(b.amount)}</b></div>}
               <button onClick={() => setPrinting(b)}><Printer size={18} /> Print receipt</button>
             </details>
           ))}

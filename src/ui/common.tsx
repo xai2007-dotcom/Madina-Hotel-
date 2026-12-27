@@ -2,7 +2,7 @@ import { BellRing, Check, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { brand } from '../brand'
-import { linesTotal, ordersTotal, RuleError, STATUS } from '../lib/engine'
+import { linesTotal, ordersTotal, placeName, RuleError, STATUS } from '../lib/engine'
 import { clock, money } from '../lib/format'
 import { isQuick, send, useHotel } from '../lib/store'
 import type { Action, Order, Role } from '../lib/types'
@@ -134,6 +134,22 @@ export function TableBill({ orders, actions, children }: { orders: Order[]; acti
           {actions(o)}
         </div>
       ))}
+      {children}
+    </section>
+  )
+}
+
+/** One order for a rider, with its number, state and amount. */
+export function OnlineOrder({ order: o, children }: { order: Order; children?: ReactNode }) {
+  return (
+    <section className={`card online ${o.online!.app}`}>
+      <div className="row">
+        <h3>{placeName(o)}</h3>
+        <StatusTag order={o} />
+        <b>{money(o.online!.amount)}</b>
+      </div>
+      <p>{o.lines.map((l) => `${l.qty} × ${l.name}`).join(', ')}</p>
+      {o.note && <p className="note">{o.note}</p>}
       {children}
     </section>
   )

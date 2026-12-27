@@ -1,7 +1,7 @@
 import { ArrowLeft, ChevronRight, Pencil, Plus, Printer, Trash2, Undo2 } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { brand } from '../brand'
-import { changePrices, MAX_TABLES, ordersToday, planOf, PLANS, tableList } from '../lib/engine'
+import { changePrices, MAX_TABLES, ordersToday, placeName, planOf, PLANS, tableList } from '../lib/engine'
 import { dateTime, dayLabel, dayOf, money, plural } from '../lib/format'
 import { CATEGORIES } from '../lib/menu'
 import { changePassword, getAllBills, useHotel } from '../lib/store'
@@ -474,7 +474,7 @@ function DataSettings() {
     setLoading(false)
   }
   const csv = (bills: Bill[]) => {
-    const rows = bills.map((b) => [b.no, dateTime(b.paidAt).replace(',', ''), dayLabel(dayOf(b.paidAt), { year: 'numeric' }), b.table, b.subtotal, b.discount, b.tax, b.amount, b.method])
+    const rows = bills.map((b) => [b.no, dateTime(b.paidAt).replace(',', ''), dayLabel(dayOf(b.paidAt), { year: 'numeric' }), b.table || placeName(b.orders[0]), b.subtotal, b.discount, b.tax, b.amount, b.method])
     download(`${brand.id}-bills-${today()}.csv`, 'text/csv', [['Bill', 'Date', 'Year', 'Table', 'Subtotal', 'Discount', 'Tax', 'Collected', 'Paid by'], ...rows].map((r) => r.join()).join('\n'))
   }
   const backup = (bills: Bill[]) =>

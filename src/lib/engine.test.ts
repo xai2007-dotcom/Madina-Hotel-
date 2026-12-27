@@ -268,3 +268,30 @@ it('has the whole printed card', () => {
     'Paneer Tawa Pulao', 'Paneer Tikka Masala', 'Butter Chapati', 'Paneer Tikka Biryani (1 kg)',
   ])
 })
+
+describe('Swiggy and Zomato orders', () => {
+  const online = { app: 'Swiggy', ref: '48213', amount: 260 } as const
+  const add = (id: string, extra = {}) => place(id, { 0: 1 }, 210, { table: 0, online: { ...online, ...extra } })
+  it('closes itself at the online amount when the rider takes it', () => {
+    let s = run(open(), 'waiter', add('a'))
+    for (const from of [0, 1] as const) s = run(s, 'kitchen', { type: 'advance', id: 'a', from })
+    expect(s.bills).toEqual([])
+    s = run(s, 'waiter', { type: 'advance', id: 'a', from: 2 })
+    expect(s.orders).toEqual([])
+    expect(s.bills[0]).toMatchObject({ no: 1, table: 0, subtotal: 260, amount: 260, method: 'Swiggy', orders: [{ status: 3, online }] })
+    expect(s.nextBill).toBe(2)
+    expect(run(s, 'waiter', add('a'))).toBe(s)
+  })
+  it('refuses the same number twice, but not on the other app', () => {
+    const s = run(open(), 'waiter', add('a'))
+    expect(() => run(s, 'waiter', add('b'))).toThrow('already added')
+    expect(run(s, 'waiter', add('b', { app: 'Zomato' })).orders).toHaveLength(2)
+  })
+  it('refuses guests, bad details and paying it like a table', () => {
+    expect(() => run(open(), 'guest', add('a'))).toThrow('waiter')
+    for (const bad of [{ app: 'Cash' }, { ref: '' }, { ref: 'a,b' }, { ref: 5 }, { amount: 0 }, { amount: 1.5 }]) expect(() => run(open(), 'waiter', add('a', bad))).toThrow()
+    expect(() => run(open(), 'waiter', place('a', { 0: 1 }, 210, { table: 0 }))).toThrow('table')
+    expect(() => run(open(), 'waiter', place('a', { 0: 1 }, 210, { online }))).toThrow('table')
+    expect(() => run(run(open(), 'waiter', add('a')), 'owner', { ...settle(['a']), table: 0 } as Action)).toThrow('no open bill')
+  })
+})

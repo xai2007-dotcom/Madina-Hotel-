@@ -2,7 +2,7 @@ import { brand } from '../brand.ts'
 import { CATEGORIES, isCatering, seedMenu } from './menu.ts'
 import { sampleState } from './sample.ts'
 import { dayOf, money } from './format.ts'
-import type { Action, Cart, Dish, DishInput, Line, Order, PlanId, PriceChange, Role, State, Status } from './types.ts'
+import type { Action, Bill, Cart, Dish, DishInput, Line, Online, OnlineApp, Order, PlanId, PriceChange, Role, State, Status } from './types.ts'
 
 export const MAX_OPEN_ORDERS = 15
 export const MAX_NOTE = 160
@@ -13,6 +13,7 @@ export const PLANS: { id: PlanId; name: string; limit: number; price: number }[]
   { id: 'growth', name: 'Growth', limit: 2000, price: 3000 },
   { id: 'unlimited', name: 'Unlimited', limit: Infinity, price: 5000 },
 ]
+export const ONLINE_APPS: OnlineApp[] = ['Swiggy', 'Zomato']
 export const STATUS = ['Received', 'Preparing', 'Ready', 'Served'] as const
 
 /** A rule was broken. The message is written for the person using the screen. */
@@ -68,6 +69,8 @@ export const portions = (d: Dish): Omit<Line, 'qty'>[] =>
     : [{ dishId: d.id, name: d.name, price: d.price }]
 export const cartLines = (menu: Dish[], cart: Cart): Line[] =>
   menu.flatMap((d) => portions(d).filter((l) => cart[cartKey(l)]).map((l) => ({ ...l, qty: cart[cartKey(l)] })))
+/** Where an order goes: a table, or a rider. */
+export const placeName = (o: Pick<Order, 'table' | 'online'>) => (o.online ? `${o.online.app} ${o.online.ref}` : `Table ${o.table}`)
 export const isTable = (s: State, t: number) => Number.isInteger(t) && t >= 1 && t <= s.settings.tables
 export const tableList = (s: State) => Array.from({ length: s.settings.tables }, (_, i) => i + 1)
 export const planOf = (s: State) => PLANS.find((p) => p.id === s.plan)!
@@ -103,6 +106,13 @@ const fail = (message: string): never => {
   throw new RuleError(message)
 }
 
+function checkOnline(role: Role, { app, ref, amount }: Online): Online {
+  if (role !== 'waiter') fail('Only a waiter can add online orders.')
+  if (!ONLINE_APPS.includes(app)) fail('Choose Swiggy or Zomato.')
+  if (typeof ref !== 'string' || !/^[A-Za-z0-9-]{1,20}$/.test(ref)) fail(`Enter the ${app} order number, letters and digits only.`)
+  if (!Number.isInteger(amount) || amount < 1 || amount > 99_999) fail(`Enter the ${app} bill amount in rupees.`)
+  return { app, ref, amount }
+}
 function checkDish(s: State, d: DishInput, id?: number): DishInput {
   const name = d.name.trim()
   if (!name || name.length > 60) fail('Enter a dish name of up to 60 characters.')
@@ -121,11 +131,13 @@ export function apply(s: State, role: Role, a: Action, now: number): State {
 
   switch (a.type) {
     case 'place': {
-      if (!isTable(s, a.table)) fail('Unknown table. Please ask a waiter.')
+      const online = a.online && checkOnline(role, a.online)
+      if (online ? a.table !== 0 : !isTable(s, a.table)) fail('Unknown table. Please ask a waiter.')
       if (role === 'guest' && !s.settings.qrOrdering) fail('Phone ordering is off. Please order with a waiter.')
       // A retry of an order that already went through is a success, not a second order.
       if (s.orders.some((o) => o.id === a.id) || s.bills.some((b) => b.orders.some((o) => o.id === a.id))) return s
       if (a.session !== sessionOf(s, a.table)) fail('This table’s bill was closed. Start a new order.')
+      if (online && s.orders.some((o) => o.online?.app === online.app && o.online.ref === online.ref)) fail(`${online.app} order ${online.ref} is already added.`)
       if (a.note.length > MAX_NOTE) fail(`Keep the note under ${MAX_NOTE} characters.`)
       const picked = Object.entries(a.cart)
       if (!picked.length) fail('Your cart is empty.')
@@ -137,7 +149,7 @@ export function apply(s: State, role: Role, a: Action, now: number): State {
       }
       const lines = cartLines(s.menu, a.cart)
       if (linesTotal(lines) !== a.total) fail('A price just changed. Check the new total and send again.')
-      if (s.orders.filter((o) => o.table === a.table).length >= MAX_OPEN_ORDERS)
+      if (!online && s.orders.filter((o) => o.table === a.table).length >= MAX_OPEN_ORDERS)
         fail('This table has too many open orders. Please ask the counter.')
       const count = ordersToday(s, now) + 1
       if (count > planOf(s).limit)
@@ -150,6 +162,7 @@ export function apply(s: State, role: Role, a: Action, now: number): State {
         id: a.id,
         no: s.nextOrder,
         table: a.table,
+        ...(online && { online }),
         lines,
         note: a.note.trim(),
         source: role === 'waiter' ? 'Waiter' : 'Customer',
@@ -173,6 +186,14 @@ export function apply(s: State, role: Role, a: Action, now: number): State {
       if (o.status !== a.from || o.status === 3) fail('Someone already updated this order.')
       if (role === 'waiter' && o.status !== 2) fail('The kitchen has not marked this ready yet.')
       const status = (o.status + 1) as Status
+      // Handing an online order to the rider closes it. The app has already taken the money.
+      if (o.online && status === 3) {
+        const { app, amount } = o.online
+        const bill: Bill = {
+          id: o.id, no: s.nextBill, table: 0, orders: [{ ...o, status }], ...billTotals(amount, 0, 0), method: app, paidAt: now,
+        }
+        return { ...s, bills: [...s.bills, bill], nextBill: s.nextBill + 1, orders: s.orders.filter((x) => x.id !== o.id) }
+      }
       return { ...s, orders: s.orders.map((x) => (x.id === a.id ? { ...x, status } : x)) }
     }
     case 'cancel': {
@@ -180,7 +201,7 @@ export function apply(s: State, role: Role, a: Action, now: number): State {
       return { ...s, orders: s.orders.filter((o) => o.id !== a.id) }
     }
     case 'settle': {
-      const group = s.orders.filter((o) => o.table === a.table)
+      const group = isTable(s, a.table) ? s.orders.filter((o) => o.table === a.table) : []
       if (!group.length) fail('This table has no open bill.')
       if (group.some((o) => o.status !== 3)) fail('Some orders are not served yet.')
       if (group.map((o) => o.id).join() !== a.orderIds.join()) fail('The bill changed. Check the new total first.')

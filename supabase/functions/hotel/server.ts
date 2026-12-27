@@ -1,4 +1,4 @@
-import { apply, RuleError } from '../../../src/lib/engine.ts'
+import { apply, placeName, RuleError } from '../../../src/lib/engine.ts'
 import type { Action, Role, State } from '../../../src/lib/types.ts'
 import { isPushService, newKeys, push, type Keys, type Phone } from './push.ts'
 
@@ -118,7 +118,7 @@ export async function handle(req: Request, env: Env): Promise<Response> {
             rpc('hotel_push_phones', { p_by: order.by ?? null })
               .then((phones) =>
                 notify(phones, {
-                  title: `Table ${order.table} is ready`,
+                  title: `${placeName(order)} is ready`,
                   body: order.lines.map((l) => `${l.qty} × ${l.name}`).join(', ').slice(0, 300),
                   tag: `ready-${order.id}`,
                 }),

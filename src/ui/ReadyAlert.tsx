@@ -2,6 +2,7 @@ import { BellRing, Check } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { brand } from '../brand'
 import { play } from '../lib/sound'
+import { placeName } from '../lib/engine'
 import { useHotel } from '../lib/store'
 import { Sheet, useAct } from './common'
 
@@ -70,10 +71,10 @@ export function ReadyAlert() {
             <BellRing size={44} />
             {ready.map((o) => (
               <div key={o.id}>
-                <h3>Table {o.table} is ready</h3>
+                <h3>{placeName(o)} is ready</h3>
                 <p>#{o.no}: {o.lines.map((l) => `${l.qty} × ${l.name}`).join(', ')}</p>
-                <button disabled={busy} onClick={() => act({ type: 'advance', id: o.id, from: 2 }, `Table ${o.table} served.`)}>
-                  <Check size={18} /> Mark served
+                <button disabled={busy} onClick={() => act({ type: 'advance', id: o.id, from: 2 }, o.online ? `${placeName(o)} given to the rider.` : `Table ${o.table} served.`)}>
+                  <Check size={18} /> {o.online ? 'Given to rider' : 'Mark served'}
                 </button>
               </div>
             ))}

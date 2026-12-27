@@ -1,8 +1,8 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { cartKey, cartLines, lineCount, linesTotal, MAX_NOTE, sessionOf } from '../lib/engine'
 import { money, plural } from '../lib/format'
 import { useHotel } from '../lib/store'
-import type { Cart } from '../lib/types'
+import type { Cart, Online } from '../lib/types'
 import { useAct } from './common'
 import { Stepper } from './MenuList'
 
@@ -46,11 +46,11 @@ export function useDraft(table: number, role: 'guest' | 'waiter') {
       id.current = ''
       setDraft((d) => ({ ...d, note }))
     },
-    async send() {
+    async send(online?: Online) {
       id.current ||= crypto.randomUUID()
       const ok = await act(
-        { type: 'place', id: id.current, table, total, ...draft, cart },
-        `Order sent to the kitchen for table ${table}.`,
+        { type: 'place', id: id.current, table, total, ...draft, cart, online },
+        online ? `${online.app} order sent to the kitchen.` : `Order sent to the kitchen for table ${table}.`,
       )
       if (ok) clear()
       return ok
@@ -58,10 +58,14 @@ export function useDraft(table: number, role: 'guest' | 'waiter') {
   }
 }
 
-export function CartPanel({ d, already = 0, label, onSent }: {
+export function CartPanel({ d, already = 0, label, online, missing, children, onSent }: {
   d: ReturnType<typeof useDraft>
   already?: number
   label: string
+  online?: Online
+  /** What still has to be filled in before sending. */
+  missing?: string
+  children?: ReactNode
   onSent: () => void
 }) {
   const { menu } = useHotel()
@@ -84,6 +88,7 @@ export function CartPanel({ d, already = 0, label, onSent }: {
         Note for the kitchen
         <textarea rows={2} maxLength={MAX_NOTE} placeholder="Less spicy, extra onion" value={d.draft.note} onChange={(e) => d.setNote(e.target.value)} />
       </label>
+      {children}
       {already > 0 && (
         <div className="row muted">
           <span>Already ordered</span>
@@ -100,8 +105,8 @@ export function CartPanel({ d, already = 0, label, onSent }: {
           <button className="primary" onClick={d.clear}>Start a new order</button>
         </>
       ) : (
-        <button className="primary" disabled={d.busy || d.soldOut} onClick={async () => (await d.send()) && onSent()}>
-          {d.busy ? 'Sending…' : `${label} · ${money(d.total)}`}
+        <button className="primary" disabled={d.busy || d.soldOut || !!missing} onClick={async () => (await d.send(online)) && onSent()}>
+          {d.busy ? 'Sending…' : (missing ?? `${label} · ${money(online?.amount ?? d.total)}`)}
         </button>
       )}
     </>

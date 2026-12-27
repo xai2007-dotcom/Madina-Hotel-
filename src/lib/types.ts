@@ -1,7 +1,9 @@
 export type Role = 'guest' | 'waiter' | 'kitchen' | 'owner'
 /** One of CATEGORIES in menu.ts. */
 export type Category = string
-export type PayMethod = 'Cash' | 'UPI' | 'Card'
+export type OnlineApp = 'Swiggy' | 'Zomato'
+/** Swiggy and Zomato collect the money themselves and pay the hotel later. */
+export type PayMethod = 'Cash' | 'UPI' | 'Card' | OnlineApp
 export type CallKind = 'Waiter' | 'Bill'
 /** 0 received, 1 preparing, 2 ready, 3 served */
 export type Status = 0 | 1 | 2 | 3
@@ -26,10 +28,20 @@ export interface Line {
   price: number
   qty: number
 }
+/** A delivery order, typed in from the Swiggy or Zomato tablet. */
+export interface Online {
+  app: OnlineApp
+  /** Their order number, which the rider gives. */
+  ref: string
+  /** The bill on their app. Prices there can differ from the menu here. */
+  amount: number
+}
 export interface Order {
   id: string
   no: number
+  /** 0 for an online order. */
   table: number
+  online?: Online
   lines: Line[]
   note: string
   source: 'Customer' | 'Waiter'
@@ -103,7 +115,7 @@ export type Cart = Record<string, number>
 export type DishInput = Pick<Dish, 'name' | 'price' | 'half' | 'veg' | 'category'>
 
 export type Action =
-  | { type: 'place'; id: string; table: number; cart: Cart; note: string; session: number; total: number; by?: string }
+  | { type: 'place'; id: string; table: number; cart: Cart; note: string; session: number; total: number; by?: string; online?: Online }
   | { type: 'call'; id: string; table: number; kind: CallKind }
   | { type: 'resolveCall'; id: string }
   | { type: 'advance'; id: string; from: Status }

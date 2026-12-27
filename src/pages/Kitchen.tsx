@@ -1,5 +1,6 @@
 import { Volume2, VolumeX } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { placeName } from '../lib/engine'
 import { play } from '../lib/sound'
 import { useHotel } from '../lib/store'
 import type { Order, Status } from '../lib/types'
@@ -80,12 +81,12 @@ export function Kitchen() {
 function Card({ order: o, button, now }: { order: Order; button: string; now: number }) {
   const { act, busy } = useAct('kitchen')
   const { orders } = useHotel()
-  const added = orders.some((x) => x.table === o.table && x.no < o.no)
+  const added = !o.online && orders.some((x) => x.table === o.table && x.no < o.no)
   const mins = Math.max(0, Math.floor((now - o.placedAt) / 60_000))
   return (
     <article className="kcard">
       <div className="row">
-        <b className="big">Table {o.table}</b>
+        <b className="big">{placeName(o)}</b>
         <span>#{o.no}</span>
         <span className={mins >= 20 ? 'age late' : 'age'}>{mins < 1 ? 'Just now' : `${mins} min`}</span>
       </div>
@@ -99,7 +100,7 @@ function Card({ order: o, button, now }: { order: Order; button: string; now: nu
       </ul>
       {o.note && <p className="note">{o.note}</p>}
       <button className="primary" disabled={busy} onClick={() => act({ type: 'advance', id: o.id, from: o.status })}>
-        {button}
+        {o.online && o.status === 2 ? 'Given to rider' : button}
       </button>
     </article>
   )
