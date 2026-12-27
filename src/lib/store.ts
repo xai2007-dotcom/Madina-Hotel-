@@ -232,6 +232,7 @@ export async function loginOwner(email: string, password: string) {
   }
 }
 export async function logout() {
+  await forgetPhone()
   const token = localStorage.getItem(TOKEN)
   localStorage.removeItem(TOKEN)
   if (token) await rpc('hotel_staff_logout', { p_token: token }).catch(() => {})
@@ -241,6 +242,28 @@ export async function logout() {
 export async function changePassword(password: string) {
   const { error } = await supabase.auth.updateUser({ password })
   if (error) throw new RuleError(error.message)
+}
+
+/* Notifications while the phone is locked */
+const phoneBody = (sub: PushSubscription) => {
+  const { endpoint, keys } = sub.toJSON()
+  return { endpoint, p256dh: keys?.p256dh, auth: keys?.auth }
+}
+/** Registers this phone for the person logged in. With test, a notification comes about 8 seconds later. */
+export async function savePhone(test = false) {
+  const worker = await navigator.serviceWorker.ready
+  let sub = await worker.pushManager.getSubscription()
+  if (!sub) {
+    const { key } = await call({ pushKey: true })
+    sub = await worker.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key })
+  }
+  await call({ phone: phoneBody(sub), test })
+}
+async function forgetPhone() {
+  const worker = await navigator.serviceWorker?.getRegistration()
+  const gone = (await worker?.pushManager?.getSubscription())?.unsubscribe().catch(() => {})
+  // Without internet this can hang. Logging out must not.
+  await Promise.race([gone, new Promise((done) => setTimeout(done, 1500))])
 }
 
 /* Owner reports */

@@ -25,6 +25,27 @@ self.addEventListener('fetch', (e) => {
   e.respondWith(request.url.includes('/assets/') ? cacheFirst(request) : networkFirst(request))
 })
 
+self.addEventListener('push', (e) => {
+  const { title, body, tag } = e.data.json()
+  const show = async () => {
+    // With the app on screen its own bell rings, so the notification stays quiet.
+    const open = (await self.clients.matchAll({ type: 'window' })).some((c) => c.visibilityState === 'visible')
+    await self.registration.showNotification(title, {
+      body, tag, icon: './icon-192.png', badge: './icon-192.png', renotify: !open, silent: open, requireInteraction: true,
+      ...(!open && { vibrate: [500, 200, 500, 200, 500, 200, 500] }),
+    })
+  }
+  e.waitUntil(show())
+})
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close()
+  const show = async () => {
+    const [open] = await self.clients.matchAll({ type: 'window' })
+    return open ? open.focus() : self.clients.openWindow('./#/waiter')
+  }
+  e.waitUntil(show())
+})
+
 async function save(request, response) {
   if (response.ok) await (await caches.open(CACHE)).put(request, response.clone())
   return response

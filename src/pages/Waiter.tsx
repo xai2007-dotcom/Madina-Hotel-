@@ -7,6 +7,7 @@ import { CartPanel, useDraft } from '../ui/CartPanel'
 import { Calls, Sheet, TableBill, useAct } from '../ui/common'
 import { StaffBar } from '../ui/Gate'
 import { MenuList } from '../ui/MenuList'
+import { LockedPhone } from '../ui/LockedPhone'
 import { ReadyAlert } from '../ui/ReadyAlert'
 
 export function Waiter() {
@@ -29,6 +30,7 @@ function Floor({ onPick }: { onPick: (t: number) => void }) {
   const { orders } = hotel
   return (
     <>
+      <LockedPhone />
       <h1 className="page">Tables</h1>
       <div className="arches floor">
         {tableList(hotel).map((t) => {

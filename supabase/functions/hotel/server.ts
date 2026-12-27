@@ -1,16 +1,20 @@
 import { apply, RuleError } from '../../../src/lib/engine.ts'
 import type { Action, Role, State } from '../../../src/lib/types.ts'
+import { isPushService, newKeys, push, type Keys, type Phone } from './push.ts'
 
 export interface Env {
   url: string
   /** Secret key. Only ever used here, on the server. */
   secret: string
+  /** Keeps the server alive for work that finishes after the answer. */
+  later(work: Promise<unknown>): void
 }
 type Me = { role: Role; name: string }
 
 const headers = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
+  'Access-Control-Max-Age': '86400',
   'Content-Type': 'application/json',
 }
 const reply = (body: object, status = 200) => new Response(JSON.stringify(body), { status, headers })
@@ -37,6 +41,17 @@ export async function handle(req: Request, env: Env): Promise<Response> {
     if (!res.ok) throw Error(`${name} ${res.status} ${await res.text()}`)
     return res.status === 204 ? null : res.json()
   }
+  const keys = async (): Promise<Keys> => (await rpc('hotel_push_keys', {})) ?? (await rpc('hotel_push_keys', { p_new: await newKeys() }))
+  const notify = async (phones: Phone[], message: { title: string; body: string; tag: string }) => {
+    if (!phones.length) return
+    const pair = await keys()
+    await Promise.all(
+      phones.map(async (phone) => {
+        const status = await push(JSON.stringify(message), phone, pair, env.url)
+        if (status === 404 || status === 410) await rpc('hotel_push_drop', { p_endpoint: phone.endpoint })
+      }).map((sent) => sent.catch(console.error)),
+    )
+  }
   try {
     const text = await req.text()
     if (text.length > 20_000) return reply({ error: 'Too much data.' }, 413)
@@ -53,10 +68,12 @@ export async function handle(req: Request, env: Env): Promise<Response> {
       return reply({ token })
     }
 
+    if (body.pushKey) return reply({ key: (await keys()).public })
+
     const action = body.action as Action
-    if (!action || typeof action.type !== 'string') return reply({ error: 'Unknown request.' }, 400)
-    if ('id' in action && !/^[\w-]{1,64}$/.test(String(action.id))) return reply({ error: 'Unknown request.' }, 400)
-    if (action.type === 'place' && (typeof action.note !== 'string' || !action.cart || typeof action.cart !== 'object'))
+    if (!body.phone && (!action || typeof action.type !== 'string')) return reply({ error: 'Unknown request.' }, 400)
+    if (action && 'id' in action && !/^[\w-]{1,64}$/.test(String(action.id))) return reply({ error: 'Unknown request.' }, 400)
+    if (action?.type === 'place' && (typeof action.note !== 'string' || !action.cart || typeof action.cart !== 'object'))
       return reply({ error: 'Unknown request.' }, 400)
 
     let user: string | null = null
@@ -64,6 +81,22 @@ export async function handle(req: Request, env: Env): Promise<Response> {
     if (bearer?.startsWith('Bearer ey')) {
       const res = await fetch(`${env.url}/auth/v1/user`, { headers: { apikey: env.secret, Authorization: bearer } })
       if (res.ok) user = (await res.json()).id
+    }
+
+    if (body.phone) {
+      const { endpoint, p256dh, auth } = body.phone
+      if (![endpoint, p256dh, auth].every((x) => typeof x === 'string') || !isPushService(endpoint)) return reply({ error: 'This browser cannot get notifications.' }, 400)
+      const saved = await rpc('hotel_push_save', {
+        p_user: user, p_token: typeof body.token === 'string' ? body.token : null, p_endpoint: endpoint, p_p256dh: p256dh, p_auth: auth,
+      })
+      if (!saved) return reply({ error: 'Please log in again.' }, 401)
+      if (body.test)
+        env.later(
+          new Promise((done) => setTimeout(done, 8000)).then(() =>
+            notify([{ endpoint, p256dh, auth }], { title: 'Test: Table 7 is ready', body: 'Notifications work on this phone.', tag: 'test' }),
+          ),
+        )
+      return reply({ ok: true })
     }
 
     for (let tries = 0; tries < 8; tries++) {
@@ -78,7 +111,22 @@ export async function handle(req: Request, env: Env): Promise<Response> {
       if (action.type === 'place') action.by = as === 'waiter' ? me.name : undefined
       const checked = action.type === 'staffSave' ? { ...action, staff: await withPin(state, action.staff) } : action
       const next = apply(state, as, checked, Date.now())
-      if (next === state || (await rpc('hotel_commit', { p_rev: rev, p: changes(state, next, action.type) }))) return reply({ ok: true })
+      if (next === state || (await rpc('hotel_commit', { p_rev: rev, p: changes(state, next, action.type) }))) {
+        const order = action.type === 'advance' && next.orders.find((o) => o.id === action.id && o.status === 2)
+        if (order)
+          env.later(
+            rpc('hotel_push_phones', { p_by: order.by ?? null })
+              .then((phones) =>
+                notify(phones, {
+                  title: `Table ${order.table} is ready`,
+                  body: order.lines.map((l) => `${l.qty} × ${l.name}`).join(', ').slice(0, 300),
+                  tag: `ready-${order.id}`,
+                }),
+              )
+              .catch(console.error),
+          )
+        return reply({ ok: true })
+      }
       // Someone else saved first. Wait a moment, then check the rules again on the new state.
       await new Promise((done) => setTimeout(done, 20 + Math.random() * 60 * (tries + 1)))
     }

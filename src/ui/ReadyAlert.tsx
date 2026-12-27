@@ -48,6 +48,14 @@ export function ReadyAlert() {
     }
   }, [ringing, sound])
 
+  // Take down notifications for orders that are answered or served.
+  const waiting = ready.map((o) => `ready-${o.id}`).join()
+  useEffect(() => {
+    void navigator.serviceWorker?.getRegistration().then(async (worker) => {
+      for (const n of (await worker?.getNotifications()) ?? []) if (n.tag.startsWith('ready-') && !waiting.split(',').includes(n.tag)) n.close()
+    })
+  }, [waiting])
+
   const answer = () => {
     const next = [...seen, ...ready.map((o) => o.id)].slice(-200)
     sessionStorage.setItem(SEEN, JSON.stringify(next))
