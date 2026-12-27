@@ -92,7 +92,7 @@ Already working, keep all of it:
 - Owner, waiter and kitchen screens. The owner can open every section.
 - One bill per table: later orders join it until it is settled. Discount, tax, UPI QR, printed receipt.
 - Kitchen columns, new order sound, "Extra for this table" tag.
-- Ring and pop-up on the waiter's phone when an order is ready.
+- Ring and pop-up on the waiter's phone when an order is ready, and a notification when the phone is locked.
 - Veg and non-veg marks and filters, dish search, sold out switch.
 - Bill history by day with search. Sales reports by day, dish and waiter.
 - Menu editing, price change for all items with undo, staff with PINs, daily order limit and subscription plans.
@@ -102,7 +102,6 @@ Extra features to offer. Pick three that suit the place:
 
 | Feature | Good for | Needs |
 |---|---|---|
-| Notification when the phone is locked | Large floors | Table for phone addresses, web push from the function |
 | Parcel and takeaway orders with a token number | Biryani, fast food | Order type and token next to table |
 | Half and full plate, sizes, add-ons | Mughlai, pizza, cafe | Dish options in menu, order lines and price check |
 | Split bill, part cash and part UPI | Family places, bars | Several payments per bill |
@@ -122,7 +121,7 @@ A check that is only on the phone does not count.
 
 Before anything reaches the project, tell the user in plain words what will be created and wait for an OK.
 
-1. Apply `supabase/migrations/*_hotel.sql` from Madina Hotel, plus changes for new features.
+1. Apply `supabase/migrations/*_hotel.sql` and `*_push.sql` from Madina Hotel, plus changes for new features.
 2. Apply the menu: `npm run -s seed` prints the SQL from `brand.ts` and `menu.ts`.
 3. Save both as migration files, named with the versions the project gives them.
 4. Deploy the `hotel` function with `verify_jwt` off. It checks people itself. It imports from `src/`, so deploy it again
