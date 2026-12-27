@@ -87,4 +87,6 @@ DISH_WORDS.split(/\s+/).forEach((w, i, all) => i % 2 === 0 && DISHES.set(w, all[
 /** A dish or section name in Hindi letters. The other languages use the name as it is on the card. */
 export const dishText = (name: string) => (lang === 'hi' ? name.replace(/[A-Za-z]+/g, (w) => DISHES.get(w) ?? w) : name)
 
+/** Language for day and month names. */
+export const dates = () => (lang === 'hi' ? 'hi-IN' : 'en-IN')
 export const ask = (text: string) => confirm(t(text))

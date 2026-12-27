@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { brand } from '../brand'
 import { dishText } from '../lib/lang'
 import { play } from '../lib/sound'
-import { placeName } from '../lib/engine'
+import { counterOrders, placeName } from '../lib/engine'
 import { useHotel } from '../lib/store'
 import { Sheet, useAct } from './common'
 
@@ -11,11 +11,11 @@ const SEEN = `${brand.id}:ready-seen`
 const readSeen = (): string[] => JSON.parse(sessionStorage.getItem(SEEN) ?? '[]')
 
 /** Rings until the waiter answers when the kitchen finishes an order they took, or one a customer sent. */
-export function ReadyAlert() {
+export function ReadyAlert({ counter = false }: { /** Only counter orders, for the owner's desk. */ counter?: boolean }) {
   const { orders, me } = useHotel()
   const { act, busy } = useAct('waiter')
   const [seen, setSeen] = useState(readSeen)
-  const ready = orders.filter((o) => o.status === 2 && (!o.by || o.by === me.name) && !seen.includes(o.id))
+  const ready = orders.filter((o) => o.status === 2 && (o.billId ? me.role === 'owner' : !counter && (!o.by || o.by === me.name)) && !seen.includes(o.id))
   const ringing = ready.length > 0
 
   // Browsers only allow sound after a tap. Logging in counts, reopening the app does not.
@@ -65,7 +65,7 @@ export function ReadyAlert() {
   }
   return (
     <>
-      {!sound && <button className="soundoff"><BellRing size={20} /> Tap here to turn on the order ready bell</button>}
+      {!sound && (!counter || counterOrders(orders).length > 0) && <button className="soundoff"><BellRing size={20} /> Tap here to turn on the order ready bell</button>}
       {ringing && (
         <Sheet title="Order ready" onClose={answer}>
           <div className="readyalert" role="alert">
@@ -74,8 +74,8 @@ export function ReadyAlert() {
               <div key={o.id}>
                 <h3>{placeName(o)} is ready</h3>
                 <p>#{o.no}: {o.lines.map((l) => `${l.qty} × ${dishText(l.name)}`).join(', ')}</p>
-                <button disabled={busy} onClick={() => act({ type: 'advance', id: o.id, from: 2 }, o.online ? `${placeName(o)} given to the rider.` : `Table ${o.table} served.`)}>
-                  <Check size={18} /> {o.online ? 'Given to rider' : 'Mark served'}
+                <button disabled={busy} onClick={() => act({ type: 'advance', id: o.id, from: 2 }, o.online ? `${placeName(o)} given to the rider.` : o.billId ? `Order #${o.no} handed over.` : `Table ${o.table} served.`)}>
+                  <Check size={18} /> {o.online ? 'Given to rider' : o.billId ? 'Handed over' : 'Mark served'}
                 </button>
               </div>
             ))}

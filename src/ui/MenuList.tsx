@@ -7,11 +7,11 @@ import { CATEGORIES, isCatering } from '../lib/menu'
 import type { Cart, Dish, Line } from '../lib/types'
 import { VegMark } from './common'
 
-export function Stepper({ line, soldOut, cart, setCart }: { line: Omit<Line, 'qty'>; soldOut: boolean; cart: Cart; setCart: (c: Cart) => void }) {
+export function Stepper({ line, soldOut, cart, setCart, max = 99 }: { max?: number; line: Omit<Line, 'qty'>; soldOut: boolean; cart: Cart; setCart: (c: Cart) => void }) {
   const key = cartKey(line)
   const qty = cart[key] ?? 0
   const change = (by: number) => {
-    const next = { ...cart, [key]: Math.min(99, qty + by) }
+    const next = { ...cart, [key]: Math.min(max, qty + by) }
     if (!next[key]) delete next[key]
     setCart(next)
   }
@@ -27,7 +27,7 @@ export function Stepper({ line, soldOut, cart, setCart }: { line: Omit<Line, 'qt
         <Minus size={17} />
       </button>
       <b key={qty} aria-live="polite">{qty}</b>
-      <button aria-label={`Add one more ${line.name}`} disabled={soldOut || qty >= 99} onClick={() => change(1)}>
+      <button aria-label={`Add one more ${line.name}`} disabled={soldOut || qty >= max} onClick={() => change(1)}>
         <Plus size={17} />
       </button>
     </div>
@@ -37,14 +37,17 @@ export function Stepper({ line, soldOut, cart, setCart }: { line: Omit<Line, 'qt
 const title = (c: string) => dishText(c.replace(/^Catering: /, ''))
 export const priceText = (d: Dish) => (d.half ? `Half ${money(d.half)}, Full ${money(d.price)}` : money(d.price))
 
-export function MenuList({ menu, cart, setCart, catering = false }: {
+export function MenuList({ menu, cart, setCart, catering = false, cateringFirst = false, max }: {
   menu: Dish[]
   cart?: Cart
   setCart?: (c: Cart) => void
   /** Offer the catering card next to the restaurant's. */
   catering?: boolean
+  cateringFirst?: boolean
+  /** Most of one dish. */
+  max?: number
 }) {
-  const [card, setCard] = useState(false) // true is the catering card
+  const [card, setCard] = useState(cateringFirst) // true is the catering card
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState<string>('All')
   const [diet, setDiet] = useState<boolean>() // true is veg, false is non-veg
@@ -111,7 +114,7 @@ export function MenuList({ menu, cart, setCart, catering = false }: {
                       ? portions(d).map((l) => (
                           <div className="portion" key={l.name}>
                             {d.half && <span>{l.half ? 'Half' : 'Full'} <b>{money(l.price)}</b></span>}
-                            <Stepper line={l} soldOut={d.soldOut} cart={cart} setCart={setCart} />
+                            <Stepper line={l} soldOut={d.soldOut} cart={cart} setCart={setCart} max={max} />
                           </div>
                         ))
                       : d.soldOut && <span className="muted">Sold out</span>}

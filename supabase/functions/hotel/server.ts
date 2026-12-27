@@ -106,7 +106,9 @@ export async function handle(req: Request, env: Env): Promise<Response> {
       const { me, rev, state } = (await rpc('hotel_load', {
         p_user: user,
         p_token: typeof body.token === 'string' ? body.token : null,
-        p_order: action.type === 'place' || action.type === 'counter' ? action.id : null,
+        // The order or bill this makes, to notice a retry, and the bill it changes.
+        p_order: 'id' in action ? action.id : null,
+        ...(action.type === 'billFix' && { p_bill: String(action.old) }),
       })) as { me: Me; rev: number; state: State }
       const as = body.as as Role
       // The owner may use every section. Everyone else only their own, and anyone may order as a guest.
@@ -118,7 +120,7 @@ export async function handle(req: Request, env: Env): Promise<Response> {
         const order = action.type === 'advance' && next.orders.find((o) => o.id === action.id && o.status === 2)
         if (order)
           env.later(
-            rpc('hotel_push_phones', { p_by: order.by ?? null })
+            rpc('hotel_push_phones', { p_by: order.billId ? 'Owner' : (order.by ?? null) })
               .then((phones) =>
                 notify(phones, {
                   title: `${placeName(order)} is ready`,
@@ -163,6 +165,7 @@ export function changes(a: State, b: State, type: Action['type']) {
   const calls = diff(wipe ? [] : a.calls, b.calls)
   const known = new Set(wipe ? [] : a.bills.map((x) => x.id))
   const bills = b.bills.filter((x) => !known.has(x.id))
+  const cancelled = b.bills.filter((x) => x.cancelled && a.bills.some((old) => old.id === x.id && !old.cancelled))
   const settled = bills.flatMap((x) => x.orders.map((o) => ({ ...o, billId: x.id })))
   const paid = new Set<string | number>(settled.map((o) => o.id))
   return {
@@ -174,7 +177,10 @@ export function changes(a: State, b: State, type: Action['type']) {
     },
     dishes: dishes.set, dishesGone: dishes.gone,
     bills: bills.map(({ orders: _, ...x }) => x),
-    orders: [...orders.set, ...settled], ordersGone: orders.gone.filter((id) => !paid.has(id)),
+    billsCancelled: cancelled.map(({ id, cancelled }) => ({ id, cancelled })),
+    bookings: diff(wipe ? [] : a.bookings, b.bookings).set,
+    // A counter order comes with its bill and also waits in the kitchen. Save it once.
+    orders: [...orders.set.filter((o) => !paid.has(o.id)), ...settled], ordersGone: orders.gone.filter((id) => !paid.has(id)),
     calls: calls.set, callsGone: calls.gone,
     staff: staff.set, staffGone: staff.gone,
   }

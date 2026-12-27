@@ -424,6 +424,24 @@ button:active:not(:disabled), .door:active, .arch:active, .extras > a:active { t
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+/* Corrections and catering */
+.cards.modes { margin-bottom: 18px; background: var(--card); }
+.cards.modes button { padding-inline: 8px; }
+.sheet .danger { margin-top: 14px; }
+@media (max-width: 360px) { .cols { gap: 5px; padding-inline: 10px; font-size: .92rem; } .billtable details[open] > :not(summary) { margin-inline: 10px; } }
+.chips.wrapping { flex-wrap: wrap; overflow: visible; margin: 0 0 14px; padding: 0; }
+.billacts { display: flex; flex-wrap: wrap; gap: 0 14px; }
+.billtable .cancelled summary > * { text-decoration: line-through; color: var(--soft); }
+.billtable .cancelled .note { margin-block: 4px 10px; }
+.booking .tel { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-weight: 600; }
+.booking .primary { margin-top: 12px; }
+.tag.late { background: #8f2413; color: #fff; }
+.lines.waiting li { align-items: center; }
+input.qty { width: 84px; text-align: center; font-weight: 700; }
+.booked { margin: 0 0 16px; color: #fff; }
+.booked summary { padding: 14px 16px; border: 1px solid var(--gold); border-radius: 10px; color: var(--gold); font-weight: 600; cursor: pointer; }
+.booked .kcard { margin: 12px 0 0; color: var(--ink); }
+
 @page receipt { margin: 4mm; }
 .printing-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 @media print {
@@ -432,6 +450,10 @@ button:active:not(:disabled), .door:active, .arch:active, .extras > a:active { t
   .print .qrs { grid-template-columns: 1fr 1fr; }
   .print .qr { border: 1px solid #000; padding: 16px; break-inside: avoid; }
   .receipt { page: receipt; width: 72mm; max-width: 100%; font-size: 16px; font-weight: 600; color: #000; text-align: center; }
-  .receipt .muted, .receipt h1 { color: #000; }
+  .receipt h1, .receipt p { color: #000; margin: 2px 0; }
+  .receipt .big { font-size: 18px; }
+  .receipt .small { font-size: 13px; }
+  .receipt .row { text-align: left; }
+  .receipt hr { border: 0; border-top: 1px dashed #000; margin: 6px 0; }
   :root { background: #fff; }
 }

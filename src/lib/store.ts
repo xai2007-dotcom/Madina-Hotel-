@@ -12,9 +12,14 @@ export interface View extends State {
   me: Me
   /** loading: nothing yet. offline: showing the last known state. */
   status: 'loading' | 'live' | 'offline'
+  /** Goes up when money changed: a bill, a correction or a catering payment. */
+  moneyRev: number
 }
 export interface Report {
+  /** Money that came in, catering advances included. */
   collected: number
+  /** Total of the bills closed. */
+  billed: number
   bills: number
   methods: Partial<Record<PayMethod, number>>
   top: { name: string; qty: number }[]
@@ -24,9 +29,9 @@ export interface Report {
 
 const TOKEN = `${brand.id}:staff`
 const guest: Me = { role: 'guest', name: '' }
-const CACHE = `${brand.id}:view1`
+const CACHE = `${brand.id}:view2`
 /** What the server last said. */
-let base: View = { ...emptyState(), menu: [], me: guest, status: 'loading' }
+let base: View = { ...emptyState(), menu: [], me: guest, status: 'loading', moneyRev: 0 }
 /** Quick changes already shown on screen that the server has not confirmed yet. */
 let pending: { as: Role; action: Action }[] = []
 let rev: number | null = null
@@ -64,7 +69,7 @@ function show() {
 
 function remember() {
   // A guest's phone keeps only the menu. Orders there belong to one table and one visit.
-  const v = base.me.role === 'guest' ? { ...base, orders: [], calls: [], sessions: {} } : base
+  const v = base.me.role === 'guest' ? { ...base, orders: [], calls: [], bookings: [], sessions: {} } : base
   try {
     localStorage.setItem(CACHE, JSON.stringify({ menuRev, view: v }))
   } catch {
@@ -110,8 +115,8 @@ export function refresh(): Promise<void> {
         const { rev: r, menuRev: m, menu, ...rest } = v
         rev = r
         menuRev = m
-        const { plan, planRequest, daily, undoPrices, staff, nextBill } = { ...emptyState(), ...rest }
-        update({ ...rest, plan, planRequest, daily, undoPrices, staff, nextBill, menu: menu ?? base.menu, status: 'live' })
+        const { plan, planRequest, daily, undoPrices, staff, nextBill, bookings } = { ...emptyState(), ...rest }
+        update({ ...rest, plan, planRequest, daily, undoPrices, staff, nextBill, bookings, menu: menu ?? base.menu, status: 'live' })
         remember()
       } catch {
         update({ status: base.status === 'loading' ? 'loading' : 'offline' })
@@ -128,7 +133,7 @@ function changePerson() {
   pending = []
   localStorage.removeItem(CACHE)
   rev = null
-  update({ orders: [], calls: [], staff: [], me: guest, status: 'loading' })
+  update({ orders: [], calls: [], bookings: [], staff: [], me: guest, status: 'loading' })
   return refresh()
 }
 
@@ -278,15 +283,15 @@ export async function getAllBills() {
   }
 }
 
-/** Sales numbers, read again whenever a bill is closed. Null days means all time. */
+/** Sales numbers, read again whenever money changed. Null days means all time. */
 export function useReport(days: number | null) {
-  const { nextBill, demo } = useHotel()
+  const { moneyRev, demo } = useHotel()
   const [report, setReport] = useState<Report>()
   useEffect(() => {
     let current = true
     rpc('hotel_report', { p_days: days }).then((r) => current && setReport(r), () => {})
     return () => void (current = false)
-  }, [days, nextBill, demo])
+  }, [days, moneyRev, demo])
   return report
 }
 

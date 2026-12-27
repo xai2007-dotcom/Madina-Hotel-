@@ -4,6 +4,8 @@ export type Category = string
 export type OnlineApp = 'Swiggy' | 'Zomato'
 /** Swiggy and Zomato collect the money themselves and pay the hotel later. */
 export type PayMethod = 'Cash' | 'UPI' | 'Card' | OnlineApp
+/** How a closed bill was paid. Mixed: a catering bill whose parts were paid in different ways. */
+export type BillMethod = PayMethod | 'Mixed'
 export type CallKind = 'Waiter' | 'Bill'
 /** 0 received, 1 preparing, 2 ready, 3 served */
 export type Status = 0 | 1 | 2 | 3
@@ -49,6 +51,8 @@ export interface Order {
   by?: string
   status: Status
   placedAt: number
+  /** Set on a counter order: it is already paid, and only the kitchen still has to finish it. */
+  billId?: string
 }
 export interface Call {
   id: string
@@ -66,8 +70,39 @@ export interface Bill {
   tax: number
   /** What was collected: subtotal - discount + tax. */
   amount: number
-  method: PayMethod
+  method: BillMethod
   paidAt: number
+  /** A cancelled bill stays in the list and counts nowhere. */
+  cancelled?: { reason: string; at: number; /** The bill that took its place. */ by?: number }
+  /** Number of the bill this one corrects. */
+  replaces?: number
+  /** For a catering bill: who it was for and what was paid when. */
+  booking?: Pick<Booking, 'no' | 'name' | 'phone' | 'due' | 'payments'>
+}
+export interface Payment {
+  id: string
+  /** Below zero when money was given back. */
+  amount: number
+  method: PayMethod
+  at: number
+}
+/** A catering order for a later day, paid in parts. It becomes a bill once it is delivered and fully paid. */
+export interface Booking {
+  id: string
+  no: number
+  name: string
+  phone: string
+  due: number
+  lines: Line[]
+  note: string
+  subtotal: number
+  discount: number
+  tax: number
+  amount: number
+  payments: Payment[]
+  status: 'open' | 'done' | 'cancelled'
+  reason?: string
+  at: number
 }
 export interface Staff {
   id: string
@@ -94,6 +129,8 @@ export interface State {
   orders: Order[]
   calls: Call[]
   bills: Bill[]
+  /** Catering still to be delivered, and cancelled ones. Staff get them without prices, payments or phone number. */
+  bookings: Booking[]
   nextOrder: number
   nextBill: number
   nextDish: number
@@ -114,10 +151,19 @@ export interface State {
 export type Cart = Record<string, number>
 export type DishInput = Pick<Dish, 'name' | 'price' | 'half' | 'veg' | 'category'>
 
+export type PayInput = Pick<Payment, 'id' | 'amount' | 'method'>
+
 export type Action =
   | { type: 'place'; id: string; table: number; cart: Cart; note: string; session: number; total: number; by?: string; online?: Online }
   /** Food sold at the counter to take away: ordered, paid and closed in one step. */
-  | { type: 'counter'; id: string; cart: Cart; note: string; method: PayMethod; discount: number; total: number }
+  | { type: 'counter'; id: string; cart: Cart; note: string; method: PayMethod; discount: number; total: number; kitchen: boolean }
+  | { type: 'billCancel'; id: string; reason: string }
+  /** qty follows the lines of the old bill's orders, one after the other. */
+  | { type: 'billFix'; id: string; old: string; qty: number[]; method: PayMethod; discount: number; total: number; reason: string }
+  | { type: 'bookSave'; id: string; name: string; phone: string; due: number; cart: Cart; note: string; discount: number; total: number; advance: number; method?: PayMethod }
+  | { type: 'bookPay'; id: string; pay: PayInput }
+  | { type: 'bookDone'; id: string; pay?: PayInput }
+  | { type: 'bookCancel'; id: string; reason: string; refund: number; method?: PayMethod }
   | { type: 'call'; id: string; table: number; kind: CallKind }
   | { type: 'resolveCall'; id: string }
   | { type: 'advance'; id: string; from: Status }

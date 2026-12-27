@@ -1,6 +1,7 @@
 import { Volume2, VolumeX } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { placeName } from '../lib/engine'
+import { cartKey, placeName } from '../lib/engine'
+import { clock, dayOf, dueTime } from '../lib/format'
 import { dishText } from '../lib/lang'
 import { play } from '../lib/sound'
 import { useHotel } from '../lib/store'
@@ -48,6 +49,7 @@ export function Kitchen() {
       <main className="wrap wide">
         <Calls role="kitchen" />
         <h1 className="sr">Kitchen orders</h1>
+        <Booked now={now} />
         <div className="stages">
           {COLUMNS.map((c) => {
             const count = orders.filter((o) => o.status === c.status).length
@@ -79,10 +81,36 @@ export function Kitchen() {
   )
 }
 
+/** Catering for today and tomorrow, so the kitchen can plan. */
+function Booked({ now }: { now: number }) {
+  const { bookings } = useHotel()
+  const list = bookings.filter((b) => b.status === 'open' && dayOf(b.due) <= dayOf(now) + 1).sort((a, b) => a.due - b.due)
+  if (!list.length) return null
+  return (
+    <details className="booked">
+      <summary>Catering today and tomorrow ({list.length})</summary>
+      {list.map((b) => {
+        const days = dayOf(b.due) - dayOf(now)
+        return (
+          <article className="kcard" key={b.id}>
+            <div className="row">
+              <b className="big">{days < 0 ? dueTime(b.due) : `${days ? 'Tomorrow' : 'Today'}, ${clock(b.due)}`}</b>
+              <span>#{b.no}</span>
+            </div>
+            <p translate="no">{b.name}</p>
+            <ul className="lines">{b.lines.map((l) => <li key={cartKey(l)}><span><b>{l.qty}</b> × {dishText(l.name)}</span></li>)}</ul>
+            {b.note && <p className="note" translate="no">{b.note}</p>}
+          </article>
+        )
+      })}
+    </details>
+  )
+}
+
 function Card({ order: o, button, now }: { order: Order; button: string; now: number }) {
   const { act, busy } = useAct('kitchen')
   const { orders } = useHotel()
-  const added = !o.online && orders.some((x) => x.table === o.table && x.no < o.no)
+  const added = o.table > 0 && orders.some((x) => x.table === o.table && x.no < o.no)
   const mins = Math.max(0, Math.floor((now - o.placedAt) / 60_000))
   return (
     <article className="kcard">
@@ -101,7 +129,7 @@ function Card({ order: o, button, now }: { order: Order; button: string; now: nu
       </ul>
       {o.note && <p className="note" translate="no">{o.note}</p>}
       <button className="primary" disabled={busy} onClick={() => act({ type: 'advance', id: o.id, from: o.status })}>
-        {o.online && o.status === 2 ? 'Given to rider' : button}
+        {o.online && o.status === 2 ? 'Given to rider' : o.billId && o.status === 2 ? 'Handed over' : button}
       </button>
     </article>
   )

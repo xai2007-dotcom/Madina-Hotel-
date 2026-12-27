@@ -161,6 +161,115 @@ Sale saved | Sale save ho gayi | बिक्री सेव हो गई
 {} by {*} | {1}, {2} | {1}, {2}
 New sale | Nayi sale | नई बिक्री
 The bill is saved in History. | Bill History mein save hai. | बिल पुराने बिल में सेव है।
+Catering bookings | Catering bookings | केटरिंग बुकिंग
+Catering bookings ({}) | Catering bookings ({1}) | केटरिंग बुकिंग ({1})
+Send to the kitchen | Kitchen mein bhejo | रसोई में भेजें
+Turn off for food that is ready. | Khana pehle se ready ho to off karo. | खाना पहले से तैयार हो तो बंद करें।
+The order is in the kitchen. The bill is saved in History. | Order kitchen mein gaya. Bill History mein save hai. | ऑर्डर रसोई में गया। बिल पुराने बिल में सेव है।
+In the kitchen | Kitchen mein | रसोई में
+Handed over | De diya | दे दिया
+Order #{} handed over. | Order #{1} de diya. | ऑर्डर #{1} दे दिया।
+Counter is ready | Counter ka order ready hai | काउंटर का ऑर्डर तैयार है
+New booking | Nayi booking | नई बुकिंग
+No bookings yet. Take the order, the advance and the delivery date here. | Abhi koi booking nahi. Order, advance aur delivery date yahan likho. | अभी कोई बुकिंग नहीं। ऑर्डर, एडवांस और डिलीवरी की तारीख यहां लिखें।
+Late | Late | देर हो गई
+Tomorrow | Kal | कल
+In {} days | {1} din baad | {1} दिन बाद
+Total | Total | कुल
+Fully paid | Poora paisa mil gaya | पूरा भुगतान हो गया
+Balance to take | Baaki lena hai | बाकी लेना है
+Balance to pay | Baaki dena hai | बाकी देना है
+Balance {} | Baaki {1} | बाकी {1}
+Delivered, make the bill | Delivery ho gayi, bill banao | डिलीवरी हो गई, बिल बनाएं
+Make the bill | Bill banao | बिल बनाएं
+Take part payment | Thoda payment lo | कुछ भुगतान लें
+Change booking | Booking badlo | बुकिंग बदलें
+Cancel booking | Booking cancel karo | बुकिंग रद्द करें
+Cancel this booking | Yeh booking cancel karo | यह बुकिंग रद्द करें
+Booking cancelled. | Booking cancel ho gayi. | बुकिंग रद्द हो गई।
+Print booking | Booking print karo | बुकिंग प्रिंट करें
+Cancelled bookings ({}) | Cancel hui bookings ({1}) | रद्द हुई बुकिंग ({1})
+Kept {} | {1} rakha | {1} रखा
+Booking saved | Booking save ho gayi | बुकिंग सेव हो गई
+Bill {} is ready | Bill {1} ban gaya | बिल {1} बन गया
+Bookings | Bookings | बुकिंग
+Pick the dishes first. You can type large quantities on the next step. | Pehle dish chuno. Zyada quantity agle step mein likh sakte ho. | पहले डिश चुनें। ज़्यादा मात्रा अगले चरण में लिख सकते हैं।
+Date and advance | Date aur advance | तारीख और एडवांस
+Quantity of {*} | {1} kitna | {1} की मात्रा
+Customer name | Customer ka naam | ग्राहक का नाम
+Phone number (optional) | Phone number (zaroori nahi) | फोन नंबर (ज़रूरी नहीं)
+Delivery date | Delivery ki date | डिलीवरी की तारीख
+Address or note (optional) | Address ya note (zaroori nahi) | पता या नोट (ज़रूरी नहीं)
+Discount in ₹ | Discount ₹ mein | छूट ₹ में
+Advance in ₹ | Advance ₹ mein | एडवांस ₹ में
+Amount in ₹ | Amount ₹ mein | रकम ₹ में
+Advance | Advance | एडवांस
+Already paid | Pehle mil chuka | पहले मिल चुका
+How did they pay the advance? | Advance kaise diya? | एडवांस कैसे दिया?
+Save booking | Booking save karo | बुकिंग सेव करें
+Leave without saving this booking? | Booking save kiye bina jaana hai? | बुकिंग सेव किए बिना जाना है?
+Add dishes from the menu | Menu se dish add karo | मेन्यू से डिश जोड़ें
+Enter the customer’s name | Customer ka naam likho | ग्राहक का नाम लिखें
+Choose the delivery date | Delivery ki date chuno | डिलीवरी की तारीख चुनें
+The total is less than what is already paid | Total pehle mile paise se kam hai | कुल रकम पहले मिले पैसे से कम है
+The advance is more than the total | Advance total se zyada hai | एडवांस कुल रकम से ज़्यादा है
+That is more than the balance | Yeh baaki paise se zyada hai | यह बाकी रकम से ज़्यादा है
+{} recorded. | {1} likh liya. | {1} दर्ज हो गया।
+Money given back in ₹ | Kitna paisa wapas diya ₹ | कितना पैसा वापस दिया ₹
+They have paid {}. What you do not give back stays in your sales. | Unhone {1} diya hai. Jo wapas nahi doge woh kamai mein rahega. | उन्होंने {1} दिया है। जो वापस नहीं देंगे वह कमाई में रहेगा।
+How was it given back? | Paisa kaise wapas diya? | पैसा कैसे वापस दिया?
+Choose how it was given back | Kaise wapas diya, woh chuno | कैसे वापस दिया, चुनें
+That is more than they paid | Yeh unke diye paise se zyada hai | यह उनके दिए पैसे से ज़्यादा है
+Next catering | Aane wali catering | आने वाली केटरिंग
+Catering today and tomorrow ({}) | Aaj aur kal ki catering ({1}) | आज और कल की केटरिंग ({1})
+Correct bill | Bill theek karo | बिल ठीक करें
+Cancel bill | Bill cancel karo | बिल रद्द करें
+Correct bill {} | Bill {1} theek karo | बिल {1} ठीक करें
+Cancel bill {} | Bill {1} cancel karo | बिल {1} रद्द करें
+Cancel this bill | Yeh bill cancel karo | यह बिल रद्द करें
+Bill {} cancelled. | Bill {1} cancel ho gaya. | बिल {1} रद्द हो गया।
+Bill {} corrected. | Bill {1} theek ho gaya. | बिल {1} ठीक हो गया।
+{} comes off your sales. The bill stays in History, marked as cancelled. | {1} kamai se kam ho jayega. Bill History mein cancel likha rahega. | {1} कमाई से कम हो जाएगा। बिल पुराने बिल में रद्द लिखा रहेगा।
+Give the money back yourself if it was taken. This cannot be undone. | Paisa liya tha to khud wapas karna. Yeh wapas theek nahi hoga. | पैसा लिया था तो खुद वापस करें। इसे बाद में बदला नहीं जा सकता।
+Reason | Wajah | वजह
+Write a reason | Wajah likho | वजह लिखें
+Wrong order | Galat order | गलत ऑर्डर
+Order returned | Order wapas aaya | ऑर्डर वापस आया
+Made by mistake | Galti se bana | गलती से बना
+Test bill | Test bill | टेस्ट बिल
+Wrong quantity | Galat quantity | गलत मात्रा
+Wrong payment type | Galat payment type | गलत भुगतान प्रकार
+Wrong discount | Galat discount | गलत छूट
+Customer cancelled | Customer ne cancel kiya | ग्राहक ने रद्द किया
+Date changed | Date badal gayi | तारीख बदल गई
+For a new dish, make a separate counter sale. | Nayi dish ke liye alag counter sale banao. | नई डिश के लिए अलग काउंटर बिक्री बनाएं।
+Nothing is left on the bill. Cancel it instead. | Bill mein kuch nahi bacha. Bill cancel karo. | बिल में कुछ नहीं बचा। बिल रद्द करें।
+Corrected in bill {} | Bill {1} mein theek kiya | बिल {1} में ठीक किया
+Corrects bill {} | Bill {1} ki jagah bana | बिल {1} की जगह बना
+Cancelled | Cancel | रद्द
+CANCELLED | CANCEL | रद्द
+Delivery: {*} | Delivery: {1} | डिलीवरी: {1}
+Catering booking {} | Catering booking {1} | केटरिंग बुकिंग {1}
+Bill {}, Catering | Bill {1}, Catering | बिल {1}, केटरिंग
+Paid {*}, {*} | {1} mila, {2} | {1} मिला, {2}
+Given back {*}, {*} | {1} wapas diya, {2} | {1} वापस दिया, {2}
+Mixed | Mix | मिला-जुला
+That bill was not found. | Yeh bill nahi mila. | यह बिल नहीं मिला।
+This bill is already cancelled. | Yeh bill pehle se cancel hai. | यह बिल पहले से रद्द है।
+This bill can only be cancelled. | Yeh bill sirf cancel ho sakta hai. | यह बिल सिर्फ रद्द हो सकता है।
+This booking is already closed. | Yeh booking band ho chuki hai. | यह बुकिंग बंद हो चुकी है।
+Enter the customer’s name. | Customer ka naam likho. | ग्राहक का नाम लिखें।
+Check the phone number. | Phone number check karo. | फोन नंबर जांचें।
+Check the delivery date. | Delivery ki date check karo. | डिलीवरी की तारीख जांचें।
+Choose a quantity from {} to {}. | Quantity {1} se {2} tak chuno. | मात्रा {1} से {2} तक चुनें।
+The total cannot be less than what is already paid. | Total pehle mile paise se kam nahi ho sakta. | कुल रकम पहले मिले पैसे से कम नहीं हो सकती।
+Take the full balance first. | Pehle poora baaki paisa lo. | पहले पूरा बाकी पैसा लें।
+You cannot give back more than was paid. | Jitna mila usse zyada wapas nahi de sakte. | जितना मिला उससे ज़्यादा वापस नहीं दे सकते।
+Choose how the money was given back. | Paisa kaise wapas diya, woh chuno. | पैसा कैसे वापस दिया, चुनें।
+This order is paid. Cancel its bill in History instead. | Is order ka paisa mil chuka hai. History mein uska bill cancel karo. | इस ऑर्डर का भुगतान हो चुका है। पुराने बिल में उसका बिल रद्द करें।
+Enter the amount in rupees. | Amount rupaye mein daalo. | रकम रुपये में डालें।
+That is more than what is left to pay. | Yeh baaki paise se zyada hai. | यह बाकी रकम से ज़्यादा है।
+Write the reason, up to 100 characters. | Wajah likho, 100 akshar tak. | वजह लिखें, 100 अक्षर तक।
 Overview | Overview | सारांश
 Bills | Bills | बिल
 Bills ({}) | Bills ({1}) | बिल ({1})
@@ -343,18 +452,18 @@ Bills for Excel | Excel ke liye bills | Excel के लिए बिल
 {} settled bills as a spreadsheet file. | {1} bills ki Excel file. | {1} बिलों की Excel फ़ाइल।
 Download bills | Bills download karo | बिल डाउनलोड करें
 Backup | Backup | बैकअप
-Saves the menu, settings, open orders and every bill in one file. Take one now and then: the free database plan keeps no backups of its own. | Menu, settings, khule orders aur saare bills ek file mein save karta hai. Beech beech mein lete raho, free database apna backup nahi rakhta. | मेन्यू, सेटिंग्स, खुले ऑर्डर और सारे बिल एक फ़ाइल में सेव करता है। बीच-बीच में लेते रहें, मुफ्त डेटाबेस अपना बैकअप नहीं रखता।
+Saves the menu, settings, open orders, catering bookings and every bill in one file. Take one now and then: the free database plan keeps no backups of its own. | Menu, settings, khule orders, catering bookings aur saare bills ek file mein save karta hai. Beech beech mein lete raho, free database apna backup nahi rakhta. | मेन्यू, सेटिंग्स, खुले ऑर्डर, केटरिंग बुकिंग और सारे बिल एक फ़ाइल में सेव करता है। बीच-बीच में लेते रहें, मुफ्त डेटाबेस अपना बैकअप नहीं रखता।
 Download backup | Backup download karo | बैकअप डाउनलोड करें
 Demo data | Demo data | डेमो डेटा
 Remove demo data | Demo data hatao | डेमो डेटा हटाएं
-Clears all orders and bills so you can start fresh. Your menu, staff and settings stay. | Saare orders aur bills hat jayenge taaki naya shuru ho. Menu, staff aur settings rahenge. | सारे ऑर्डर और बिल हट जाएंगे ताकि नई शुरुआत हो। मेन्यू, स्टाफ और सेटिंग्स रहेंगे।
+Clears all orders, bills and catering bookings so you can start fresh. Your menu, staff and settings stay. | Saare orders, bills aur catering bookings hat jayenge taaki naya shuru ho. Menu, staff aur settings rahenge. | सारे ऑर्डर, बिल और केटरिंग बुकिंग हट जाएंगी ताकि नई शुरुआत हो। मेन्यू, स्टाफ और सेटिंग्स रहेंगे।
 Clear all orders and bills? | Saare orders aur bills hata dein? | सारे ऑर्डर और बिल हटा दें?
 Ready to start. | Shuru karne ke liye ready hai. | शुरू करने के लिए तैयार है।
 Fills the app with a made-up week so you can look around. Only works while there are no orders or bills. | Dekhne ke liye ek hafte ka nakli data bharta hai. Tabhi chalta hai jab koi order ya bill na ho. | देखने के लिए एक हफ्ते का नकली डेटा भरता है। तभी चलता है जब कोई ऑर्डर या बिल न हो।
 Load demo data | Demo data load karo | डेमो डेटा लोड करें
 Demo data loaded. | Demo data load ho gaya. | डेमो डेटा लोड हो गया।
 Clear orders and bills | Orders aur bills hatao | ऑर्डर और बिल हटाएं
-Removes all sales history. Download a backup first. Your menu, staff and settings stay. | Saari sales history hat jayegi. Pehle backup download karo. Menu, staff aur settings rahenge. | बिक्री का सारा इतिहास हट जाएगा। पहले बैकअप डाउनलोड करें। मेन्यू, स्टाफ और सेटिंग्स रहेंगे।
+Removes all sales history and catering bookings. Download a backup first. Your menu, staff and settings stay. | Saari sales history aur catering bookings hat jayengi. Pehle backup download karo. Menu, staff aur settings rahenge. | बिक्री का सारा इतिहास और केटरिंग बुकिंग हट जाएंगी। पहले बैकअप डाउनलोड करें। मेन्यू, स्टाफ और सेटिंग्स रहेंगे।
 This deletes every order and bill for good. Type DELETE to continue. | Isse saare orders aur bills hamesha ke liye hat jayenge. Aage badhne ke liye DELETE likho. | इससे सारे ऑर्डर और बिल हमेशा के लिए हट जाएंगे। आगे बढ़ने के लिए DELETE लिखें।
 Orders and bills cleared. | Orders aur bills hat gaye. | ऑर्डर और बिल हट गए।
 That did not go through. Please try again. | Yeh nahi hua. Phir try karo. | यह नहीं हुआ। फिर कोशिश करें।

@@ -459,11 +459,14 @@ function download(name: string, type: string, text: string) {
 }
 const today = () => dayLabel(dayOf(Date.now()), { day: '2-digit', month: 'short', year: 'numeric' }).replaceAll(' ', '-')
 
+/** Quotes text for a spreadsheet, and stops a typed name from running as a formula. */
+const cell = (v: string | number) => (typeof v === 'number' ? v : /[",\n]|^[=+\-@]/.test(v) ? `"${v.replace(/^(?=[=+\-@])/, "'").replaceAll('"', '""')}"` : v)
+
 function DataSettings() {
   const hotel = useHotel()
   const { act, busy } = useAct('owner')
   const count = hotel.nextBill - 1
-  const empty = !hotel.orders.length && !count
+  const empty = !hotel.orders.length && !hotel.bookings.length && !count
   const [loading, setLoading] = useState(false)
   const save = async (make: (bills: Bill[]) => void) => {
     setLoading(true)
@@ -475,11 +478,12 @@ function DataSettings() {
     setLoading(false)
   }
   const csv = (bills: Bill[]) => {
-    const rows = bills.map((b) => [b.no, dateTime(b.paidAt).replace(',', ''), dayLabel(dayOf(b.paidAt), { year: 'numeric' }), b.table || placeName(b.orders[0]), b.subtotal, b.discount, b.tax, b.amount, b.method])
-    download(`${brand.id}-bills-${today()}.csv`, 'text/csv', [['Bill', 'Date', 'Year', 'Table', 'Subtotal', 'Discount', 'Tax', 'Collected', 'Paid by'], ...rows].map((r) => r.join()).join('\n'))
+    const rows = bills.map((b) => [b.no, dateTime(b.paidAt).replace(',', ''), dayLabel(dayOf(b.paidAt), { year: 'numeric' }), b.table || placeName(b.orders[0]), b.subtotal, b.discount, b.tax, b.cancelled ? 0 : b.amount, b.method,
+      b.cancelled ? `Cancelled: ${b.cancelled.reason}` : '', b.booking?.name ?? ''])
+    download(`${brand.id}-bills-${today()}.csv`, 'text/csv', [['Bill', 'Date', 'Year', 'Table', 'Subtotal', 'Discount', 'Tax', 'Collected', 'Paid by', 'Cancelled', 'Customer'], ...rows].map((r) => r.map(cell).join()).join('\n'))
   }
   const backup = (bills: Bill[]) =>
-    download(`${brand.id}-backup-${today()}.json`, 'application/json', JSON.stringify({ menu: hotel.menu, settings: hotel.settings, orders: hotel.orders, bills }))
+    download(`${brand.id}-backup-${today()}.json`, 'application/json', JSON.stringify({ menu: hotel.menu, settings: hotel.settings, orders: hotel.orders, bookings: hotel.bookings, bills }))
   return (
     <>
       <section className="card">
@@ -489,14 +493,14 @@ function DataSettings() {
       </section>
       <section className="card">
         <h2>Backup</h2>
-        <p>Saves the menu, settings, open orders and every bill in one file. Take one now and then: the free database plan keeps no backups of its own.</p>
+        <p>Saves the menu, settings, open orders, catering bookings and every bill in one file. Take one now and then: the free database plan keeps no backups of its own.</p>
         <button disabled={loading} onClick={() => save(backup)}>Download backup</button>
       </section>
       <section className="card">
         <h2>{hotel.demo ? 'Remove demo data' : 'Demo data'}</h2>
         {hotel.demo ? (
           <>
-            <p>Clears all orders and bills so you can start fresh. Your menu, staff and settings stay.</p>
+            <p>Clears all orders, bills and catering bookings so you can start fresh. Your menu, staff and settings stay.</p>
             <button disabled={busy} onClick={() => ask('Clear all orders and bills?') && act({ type: 'reset' }, 'Ready to start.')}>Remove demo data</button>
           </>
         ) : (
@@ -509,7 +513,7 @@ function DataSettings() {
       {!hotel.demo && !empty && (
         <section className="card">
           <h2>Clear orders and bills</h2>
-          <p>Removes all sales history. Download a backup first. Your menu, staff and settings stay.</p>
+          <p>Removes all sales history and catering bookings. Download a backup first. Your menu, staff and settings stay.</p>
           <button className="danger" disabled={busy} onClick={() => prompt(t('This deletes every order and bill for good. Type DELETE to continue.')) === 'DELETE' && act({ type: 'reset' }, 'Orders and bills cleared.')}>
             Clear orders and bills
           </button>

@@ -96,7 +96,9 @@ Already working, keep all of it:
 - Veg and non-veg marks and filters, dish search, sold out switch.
 - Bill history by day with search. Sales reports by day, dish and waiter.
 - Swiggy and Zomato orders typed in by a waiter: kitchen, rider handover, own totals. Not an automatic link to their apps. Off by default: `onlineOrders` in `src/brand.ts`.
-- Counter sales: the owner picks dishes for a takeaway order, takes the money and the bill is closed. The kitchen does not see it.
+- Counter sales: the owner picks dishes for a takeaway order and takes the money. The bill closes at once and the kitchen gets the order, unless that is switched off. The owner's screen rings when it is ready.
+- Corrections: a closed bill can be cancelled with a reason, or corrected. A correction cancels the old bill and makes a new one on the same day. Cancelled bills stay in History and count nowhere.
+- Catering bookings: customer, delivery date, advance, part payments and balance. Money counts on the day it comes in. The bill is made on delivery. The kitchen sees today's and tomorrow's, without money or phone numbers.
 - Receipts: on Android they go straight to an 80 mm ESC/POS printer through the RawBT app (`src/lib/receipt.ts`); elsewhere the print window opens.
 - English, Hinglish and Hindi, picked on each phone. New text on a screen needs a line in `src/lib/words.ts`, and new dish words go in `DISH_WORDS`; `npm test` lists what is missing for dishes and engine messages.
 - Half and full plates, and a separate catering card that only waiters can order from.

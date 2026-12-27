@@ -2,7 +2,7 @@ import { brand } from '../brand.ts'
 import { CATEGORIES, isCatering, seedMenu } from './menu.ts'
 import { sampleState } from './sample.ts'
 import { dayOf, money } from './format.ts'
-import type { Action, Bill, Cart, Dish, DishInput, Line, Online, OnlineApp, Order, PayMethod, PlanId, PriceChange, Role, State, Status } from './types.ts'
+import type { Action, Bill, Booking, Cart, Dish, DishInput, Line, Online, OnlineApp, Order, Payment, PayMethod, PlanId, PriceChange, Role, State, Status } from './types.ts'
 
 export const MAX_OPEN_ORDERS = 15
 export const MAX_NOTE = 160
@@ -14,6 +14,9 @@ export const PLANS: { id: PlanId; name: string; limit: number; price: number }[]
   { id: 'unlimited', name: 'Unlimited', limit: Infinity, price: 5000 },
 ]
 export const ONLINE_APPS: OnlineApp[] = ['Swiggy', 'Zomato']
+/** What a guest can pay with at the hotel. */
+export const PAY: PayMethod[] = ['Cash', 'UPI', 'Card']
+const DAY = 86_400_000
 export const STATUS = ['Received', 'Preparing', 'Ready', 'Served'] as const
 
 /** A rule was broken. The message is written for the person using the screen. */
@@ -24,7 +27,7 @@ const ALLOWED: Record<Role, Action['type'][]> = {
   waiter: ['place', 'resolveCall', 'advance', 'cancel'],
   kitchen: ['advance', 'resolveCall'],
   owner: [
-    'counter', 'resolveCall', 'cancel', 'settle', 'soldOut', 'dishAdd', 'dishEdit', 'dishRemove', 'bulkPrice', 'undoPrices',
+    'counter', 'billCancel', 'billFix', 'bookSave', 'bookPay', 'bookDone', 'bookCancel', 'resolveCall', 'cancel', 'settle', 'soldOut', 'dishAdd', 'dishEdit', 'dishRemove', 'bulkPrice', 'undoPrices',
     'settings', 'staffSave', 'staffRemove', 'planRequest', 'reset', 'sample',
   ],
 }
@@ -35,6 +38,7 @@ export const emptyState = (): State => ({
   orders: [],
   calls: [],
   bills: [],
+  bookings: [],
   nextOrder: 101,
   nextBill: 1,
   nextDish: seedMenu().length,
@@ -69,8 +73,22 @@ export const portions = (d: Dish): Omit<Line, 'qty'>[] =>
     : [{ dishId: d.id, name: d.name, price: d.price }]
 export const cartLines = (menu: Dish[], cart: Cart): Line[] =>
   menu.flatMap((d) => portions(d).filter((l) => cart[cartKey(l)]).map((l) => ({ ...l, qty: cart[cartKey(l)] })))
-/** Where an order goes: a table, a rider, or over the counter. */
-export const placeName = (o: Pick<Order, 'table' | 'online'>) => (o.online ? `${o.online.app} ${o.online.ref}` : o.table ? `Table ${o.table}` : 'Counter')
+/** Where an order goes: a table, a rider, over the counter, or to a catering customer. */
+export const placeName = (o: Pick<Order, 'table' | 'online' | 'by'>) =>
+  o.online ? `${o.online.app} ${o.online.ref}` : o.table ? `Table ${o.table}` : o.by === 'Catering' ? 'Catering' : 'Counter'
+/** Orders still to be paid. Counter orders in the kitchen are paid already. */
+export const unpaid = (orders: Order[]) => orders.filter((o) => !o.online && !o.billId)
+/** Counter orders the kitchen has not finished or handed over. */
+export const counterOrders = (orders: Order[]) => orders.filter((o) => o.billId && o.status < 3)
+export const paidSoFar = (b: Pick<Booking, 'payments'>) => b.payments.reduce((n, p) => n + p.amount, 0)
+export const balanceOf = (b: Pick<Booking, 'payments' | 'amount'>) => b.amount - paidSoFar(b)
+export const MAX_BOOKED = 999
+/** A booking's dishes. What was already booked keeps its price, even if the menu has changed since. */
+export function bookingLines(menu: Dish[], cart: Cart, old: Line[] = []): Line[] {
+  const kept = old.filter((l) => cart[cartKey(l)]).map((l) => ({ ...l, qty: cart[cartKey(l)] }))
+  const has = new Set(old.map(cartKey))
+  return [...kept, ...cartLines(menu, cart).filter((l) => !has.has(cartKey(l)))]
+}
 export const isTable = (s: State, t: number) => Number.isInteger(t) && t >= 1 && t <= s.settings.tables
 export const tableList = (s: State) => Array.from({ length: s.settings.tables }, (_, i) => i + 1)
 export const planOf = (s: State) => PLANS.find((p) => p.id === s.plan)!
@@ -125,13 +143,34 @@ function checkCart(s: State, role: Role, cart: Cart, note: string): Line[] {
   }
   return cartLines(s.menu, cart)
 }
-function checkPayment(s: State, subtotal: number, a: { discount: number; method: PayMethod; total: number }) {
+function checkTotals(s: State, subtotal: number, a: { discount: number; total: number }) {
   if (!Number.isInteger(a.discount) || a.discount < 0 || a.discount > subtotal) fail('The discount cannot be more than the bill.')
-  if (!['Cash', 'UPI', 'Card'].includes(a.method)) fail('Choose how they paid.')
   const totals = billTotals(subtotal, a.discount, s.settings.taxPercent)
   if (totals.amount !== a.total) fail('The bill changed. Check the new total first.')
   return totals
 }
+function checkPayment(s: State, subtotal: number, a: { discount: number; method: PayMethod; total: number }) {
+  if (!PAY.includes(a.method)) fail('Choose how they paid.')
+  return checkTotals(s, subtotal, a)
+}
+/** One part payment of a booking. */
+function checkPart(p: { id: string; amount: number; method: PayMethod }, most: number, now: number): Payment {
+  if (!Number.isInteger(p.amount) || p.amount < 1) fail('Enter the amount in rupees.')
+  if (p.amount > most) fail('That is more than what is left to pay.')
+  if (!PAY.includes(p.method)) fail('Choose how they paid.')
+  return { id: p.id, amount: p.amount, method: p.method, at: now }
+}
+function checkReason(reason: string) {
+  const text = reason.trim()
+  if (!text || text.length > 100) fail('Write the reason, up to 100 characters.')
+  return text
+}
+const openBooking = (s: State, id: string) =>
+  s.bookings.find((b) => b.id === id && b.status === 'open') ?? fail('This booking is already closed.')
+/** Marks a bill cancelled and takes its unfinished orders out of the kitchen. */
+const withoutBill = (s: State, bill: Bill, cancelled: Bill['cancelled']): State => ({
+  ...s, bills: s.bills.map((b) => (b.id === bill.id ? { ...b, cancelled } : b)), orders: s.orders.filter((o) => o.billId !== bill.id),
+})
 /** One more order today, unless the plan's limit is reached. */
 function countOrder(s: State, role: Role, now: number) {
   const count = ordersToday(s, now) + 1
@@ -194,10 +233,98 @@ export function apply(s: State, role: Role, a: Action, now: number): State {
       const totals = checkPayment(s, linesTotal(lines), a)
       const daily = countOrder(s, role, now)
       const order: Order = {
-        id: a.id, no: s.nextOrder, table: 0, lines, note: a.note.trim(), source: 'Waiter', by: 'Counter', status: 3, placedAt: now,
+        id: a.id, no: s.nextOrder, table: 0, lines, note: a.note.trim(), source: 'Waiter', by: 'Counter',
+        status: a.kitchen ? 0 : 3, placedAt: now, ...(a.kitchen && { billId: a.id }),
       }
       const bill: Bill = { id: a.id, no: s.nextBill, table: 0, orders: [order], ...totals, method: a.method, paidAt: now }
-      return { ...s, bills: [...s.bills, bill], nextBill: s.nextBill + 1, nextOrder: s.nextOrder + 1, daily }
+      return {
+        ...s, bills: [...s.bills, bill], nextBill: s.nextBill + 1, nextOrder: s.nextOrder + 1, daily,
+        orders: a.kitchen ? [...s.orders, order] : s.orders,
+      }
+    }
+    case 'billCancel': {
+      const bill = s.bills.find((b) => b.id === a.id) ?? fail('That bill was not found.')
+      if (bill.cancelled) return s
+      return withoutBill(s, bill, { reason: checkReason(a.reason), at: now })
+    }
+    case 'billFix': {
+      if (s.bills.some((b) => b.id === a.id)) return s
+      const old = s.bills.find((b) => b.id === a.old) ?? fail('That bill was not found.')
+      if (old.cancelled) fail('This bill is already cancelled.')
+      if (old.booking || old.orders.some((o) => o.online)) fail('This bill can only be cancelled.')
+      const reason = checkReason(a.reason)
+      if (a.qty.length !== old.orders.reduce((n, o) => n + o.lines.length, 0) || a.qty.some((q) => !Number.isInteger(q) || q < 0 || q > 99))
+        fail('Choose a quantity from 1 to 99.')
+      let at = 0
+      const orders = old.orders
+        .map((o) => ({ ...o, lines: o.lines.map((l) => ({ ...l, qty: a.qty[at++] })).filter((l) => l.qty) }))
+        .filter((o) => o.lines.length)
+        .map(({ billId: _, ...o }, i): Order => ({ ...o, id: `${a.id}-${i}`, no: s.nextOrder + i, ...(o.status < 3 && { billId: a.id }) }))
+      if (!orders.length) fail('Nothing is left on the bill. Cancel it instead.')
+      const totals = checkPayment(s, ordersTotal(orders), a)
+      // The money came in when the first bill was paid, so the new one belongs to that day.
+      const bill: Bill = { id: a.id, no: s.nextBill, table: old.table, orders, ...totals, method: a.method, paidAt: old.paidAt, replaces: old.no }
+      const rest = withoutBill(s, old, { reason, at: now, by: bill.no })
+      return {
+        ...rest, bills: [...rest.bills, bill], nextBill: s.nextBill + 1, nextOrder: s.nextOrder + orders.length,
+        orders: [...rest.orders, ...orders.filter((o) => o.billId)],
+      }
+    }
+    case 'bookSave': {
+      const old = s.bookings.find((b) => b.id === a.id)
+      if (old && old.status !== 'open') fail('This booking is already closed.')
+      const name = a.name.trim()
+      const phone = a.phone.trim()
+      if (!name || name.length > 60) fail('Enter the customer’s name.')
+      if (!/^[+\d][\d ]{5,18}$|^$/.test(phone)) fail('Check the phone number.')
+      if (!Number.isInteger(a.due) || (a.due !== old?.due && (a.due < now - DAY || a.due > now + 730 * DAY))) fail('Check the delivery date.')
+      if (a.note.length > MAX_NOTE) fail(`Keep the note under ${MAX_NOTE} characters.`)
+      const lines = bookingLines(s.menu, a.cart, old?.lines)
+      if (!lines.length) fail('Your cart is empty.')
+      if (lines.length !== Object.keys(a.cart).length) fail('A dish is no longer on the menu.')
+      if (lines.some((l) => !Number.isInteger(l.qty) || l.qty < 1 || l.qty > MAX_BOOKED)) fail(`Choose a quantity from 1 to ${MAX_BOOKED}.`)
+      const totals = checkTotals(s, linesTotal(lines), a)
+      const details = { name, phone, due: a.due, lines, note: a.note.trim(), ...totals }
+      if (old) {
+        if (totals.amount < paidSoFar(old)) fail('The total cannot be less than what is already paid.')
+        return { ...s, bookings: s.bookings.map((b) => (b === old ? { ...b, ...details } : b)) }
+      }
+      const payments = a.advance ? [checkPart({ id: a.id, amount: a.advance, method: a.method! }, totals.amount, now)] : []
+      const booking: Booking = { id: a.id, no: s.nextOrder, ...details, payments, status: 'open', at: now }
+      return { ...s, bookings: [...s.bookings, booking], nextOrder: s.nextOrder + 1, daily: countOrder(s, role, now) }
+    }
+    case 'bookPay': {
+      const b = openBooking(s, a.id)
+      if (b.payments.some((p) => p.id === a.pay.id)) return s
+      const payments = [...b.payments, checkPart(a.pay, balanceOf(b), now)]
+      return { ...s, bookings: s.bookings.map((x) => (x === b ? { ...b, payments } : x)) }
+    }
+    case 'bookDone': {
+      if (s.bills.some((b) => b.id === a.id)) return s
+      const b = openBooking(s, a.id)
+      const { pay } = a
+      const payments = pay && !b.payments.some((p) => p.id === pay.id) ? [...b.payments, checkPart(pay, balanceOf(b), now)] : b.payments
+      if (balanceOf({ ...b, payments }) !== 0) fail('Take the full balance first.')
+      const { id, no, name, phone, due, lines, note, subtotal, discount, tax, amount } = b
+      const methods = new Set(payments.map((p) => p.method))
+      const order: Order = { id, no, table: 0, lines, note, source: 'Waiter', by: 'Catering', status: 3, placedAt: b.at }
+      const bill: Bill = {
+        id, no: s.nextBill, table: 0, orders: [order], subtotal, discount, tax, amount,
+        method: methods.size > 1 ? 'Mixed' : (payments[0]?.method ?? 'Cash'), paidAt: now, booking: { no, name, phone, due, payments },
+      }
+      return {
+        ...s, bills: [...s.bills, bill], nextBill: s.nextBill + 1,
+        bookings: s.bookings.map((x) => (x === b ? { ...b, payments, status: 'done' } : x)),
+      }
+    }
+    case 'bookCancel': {
+      if (s.bookings.some((b) => b.id === a.id && b.status === 'cancelled')) return s
+      const b = openBooking(s, a.id)
+      const reason = checkReason(a.reason)
+      if (!Number.isInteger(a.refund) || a.refund < 0 || a.refund > paidSoFar(b)) fail('You cannot give back more than was paid.')
+      if (a.refund && !PAY.includes(a.method!)) fail('Choose how the money was given back.')
+      const payments: Payment[] = a.refund ? [...b.payments, { id: `${b.id}-refund`, amount: -a.refund, method: a.method!, at: now }] : b.payments
+      return { ...s, bookings: s.bookings.map((x) => (x === b ? { ...b, payments, reason, status: 'cancelled' } : x)) }
     }
     case 'call': {
       if (!isTable(s, a.table)) fail('Unknown table. Please ask a waiter.')
@@ -224,6 +351,7 @@ export function apply(s: State, role: Role, a: Action, now: number): State {
       return { ...s, orders: s.orders.map((x) => (x.id === a.id ? { ...x, status } : x)) }
     }
     case 'cancel': {
+      if (order(a.id).billId) fail('This order is paid. Cancel its bill in History instead.')
       if (order(a.id).status !== 0) fail('The kitchen has started this order, so it cannot be cancelled.')
       return { ...s, orders: s.orders.filter((o) => o.id !== a.id) }
     }
@@ -313,12 +441,12 @@ export function apply(s: State, role: Role, a: Action, now: number): State {
       return { ...s, planRequest: a.plan }
     case 'reset':
     case 'sample': {
-      if (a.type === 'sample' && !s.demo && (s.orders.length || s.bills.length))
+      if (a.type === 'sample' && !s.demo && (s.orders.length || s.bills.length || s.bookings.length))
         fail('There are real orders here. Demo data only loads into an empty app.')
       const blank = emptyState()
       // Menu, staff, plan and settings stay. Sessions move on so carts left open in other tabs are refused.
       const sessions = Object.fromEntries(Array.from({ length: MAX_TABLES }, (_, i) => [i + 1, sessionOf(s, i + 1) + 1]))
-      const cleared = { ...s, orders: [], calls: [], bills: [], nextOrder: 101, nextBill: 1, daily: blank.daily, demo: false, sessions }
+      const cleared = { ...s, orders: [], calls: [], bills: [], bookings: [], nextOrder: 101, nextBill: 1, daily: blank.daily, demo: false, sessions }
       return a.type === 'reset' ? cleared : sampleState(cleared, now)
     }
   }

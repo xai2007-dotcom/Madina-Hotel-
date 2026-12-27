@@ -1,21 +1,19 @@
-import { ChartColumn, History as HistoryIcon, Printer, ReceiptText, Search, Settings as SettingsIcon, ShoppingBag, Trash2 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { ChartColumn, History as HistoryIcon, ReceiptText, Settings as SettingsIcon, ShoppingBag } from 'lucide-react'
+import { useState } from 'react'
 import { brand } from '../brand'
-import { billTotals, cartKey, linesTotal, MAX_NOTE, mergeLines, ONLINE_APPS, ordersTotal, placeName, sessionOf, tableList } from '../lib/engine'
-import { matchBill } from '../lib/billSearch'
-import { clock, dateTime, dayLabel, dayOf, money, plural } from '../lib/format'
-import { ask, dishText, getLang } from '../lib/lang'
-import { getBills, useHotel, useReport } from '../lib/store'
-import { onAndroid, printNow } from '../lib/receipt'
-import type { Bill, PayMethod } from '../lib/types'
-import { Calls, notify, OnlineOrder, Print, Sheet, TableBill, useAct } from '../ui/common'
+import { balanceOf, linesTotal, mergeLines, ONLINE_APPS, ordersTotal, PAY, sessionOf, tableList, unpaid } from '../lib/engine'
+import { dayLabel, dueTime, money, plural } from '../lib/format'
+import { ask, dates, dishText } from '../lib/lang'
+import { useHotel, useReport } from '../lib/store'
 import { useDraft } from '../ui/CartPanel'
+import { Calls, OnlineOrder, Sheet, TableBill, useAct } from '../ui/common'
 import { StaffBar } from '../ui/Gate'
-import { MenuList, Stepper } from '../ui/MenuList'
-import { Qr } from '../ui/Qr'
+import { Payment } from '../ui/Payment'
+import { ReadyAlert } from '../ui/ReadyAlert'
+import type { BookingForm } from './Bookings'
+import { Counter } from './Counter'
+import { History } from './History'
 import { Settings, Usage } from './Settings'
-
-const dates = () => (getLang() === 'hi' ? 'hi-IN' : 'en-IN')
 
 const TABS = { Overview: ChartColumn, Counter: ShoppingBag, Bills: ReceiptText, History: HistoryIcon, Settings: SettingsIcon }
 type Tab = keyof typeof TABS
@@ -25,7 +23,8 @@ export function Owner() {
   const [tab, setTab] = useState<Tab>('Overview')
   // Kept here, so a look at another tab does not lose a half-made sale.
   const sale = useDraft(0, 'waiter')
-  const tables = new Set(orders.filter((o) => !o.online).map((o) => o.table)).size
+  const [form, setForm] = useState<BookingForm>()
+  const tables = new Set(unpaid(orders).map((o) => o.table)).size
   return (
     <>
       <StaffBar section="owner" />
@@ -39,10 +38,11 @@ export function Owner() {
           ))}
         </div>
       </nav>
+      <ReadyAlert counter />
       <main className="wrap" key={tab}>
         <Calls role="owner" />
         {tab === 'Overview' && <Overview />}
-        {tab === 'Counter' && <Counter d={sale} />}
+        {tab === 'Counter' && <Counter sale={sale} form={form} setForm={setForm} />}
         {tab === 'Bills' && <Bills />}
         {tab === 'History' && <History />}
         {tab === 'Settings' && <Settings />}
@@ -69,6 +69,7 @@ function Overview() {
   const best = week.findLastIndex((d) => d.amount === peak)
   const top = report?.top ?? []
   const waiters = report?.waiters ?? []
+  const booked = hotel.bookings.filter((b) => b.status === 'open').sort((a, b) => a.due - b.due)
 
   return (
     <>
@@ -85,8 +86,8 @@ function Overview() {
       <dl className="stats">
         <div className="lead"><dt>Collected</dt><dd>{report ? money(collected) : '…'}</dd></div>
         <div><dt>Bills closed</dt><dd>{report ? count : '…'}</dd></div>
-        <div><dt>Average bill</dt><dd>{count ? money(Math.round(collected / count)) : '–'}</dd></div>
-        <div><dt>Unpaid right now</dt><dd>{money(ordersTotal(orders.filter((o) => !o.online)))}</dd></div>
+        <div><dt>Average bill</dt><dd>{count ? money(Math.round((report?.billed ?? 0) / count)) : '–'}</dd></div>
+        <div><dt>Unpaid right now</dt><dd>{money(ordersTotal(unpaid(orders)))}</dd></div>
       </dl>
       <div className="card usagebox"><Usage /></div>
       <div className="split">
@@ -109,7 +110,7 @@ function Overview() {
         <section className="card">
           <h2>Paid by</h2>
           <ul className="lines">
-            {(['Cash', 'UPI', 'Card'] as PayMethod[]).map((m) => (
+            {PAY.map((m) => (
               <li key={m}><span>{m}</span><b>{money(report?.methods[m] ?? 0)}</b></li>
             ))}
             {brand.onlineOrders && ONLINE_APPS.map((m) => (
@@ -145,6 +146,16 @@ function Overview() {
             <p className="muted">Shows once bills are closed.</p>
           )}
         </section>
+        {booked.length > 0 && (
+          <section className="card">
+            <h2>Next catering</h2>
+            <ul className="lines">
+              {booked.slice(0, 4).map((b) => (
+                <li key={b.id}><span><span translate="no">{b.name}</span><small className="muted"> {dueTime(b.due)}</small></span><b>{balanceOf(b) ? `Balance ${money(balanceOf(b))}` : 'Fully paid'}</b></li>
+              ))}
+            </ul>
+          </section>
+        )}
         <section className="card">
           <h2>Tables</h2>
           <div className="seats">
@@ -168,7 +179,7 @@ function Overview() {
 
 function Bills() {
   const hotel = useHotel()
-  const orders = hotel.orders.filter((o) => !o.online)
+  const orders = unpaid(hotel.orders)
   const online = hotel.orders.filter((o) => o.online)
   const [paying, setPaying] = useState(0)
   const tables = [...new Set(orders.map((o) => o.table))].sort((a, b) => a - b)
@@ -247,287 +258,5 @@ function Settle({ table, onClose }: { table: number; onClose: () => void }) {
         </>
       )}
     </Sheet>
-  )
-}
-
-/** Discount, how they paid, and the button that records the money. */
-function Payment({ subtotal, about, busy, onPaid }: {
-  subtotal: number
-  /** Shown to the guest in their UPI app. */
-  about: string
-  busy: boolean
-  onPaid: (method: PayMethod, discount: number, amount: number) => void
-}) {
-  const { taxPercent, upiId } = useHotel().settings
-  const [method, setMethod] = useState<PayMethod>()
-  const [discountText, setDiscountText] = useState('')
-  const [discountUnit, setDiscountUnit] = useState<'₹' | '%'>('₹')
-  const discount = discountUnit === '%' ? Math.round((subtotal * Number(discountText)) / 100) : Number(discountText)
-  const bill = billTotals(subtotal, discount, taxPercent)
-  const valid = discount <= subtotal
-  const upi = `upi://pay?${new URLSearchParams({ pa: upiId, pn: brand.name, am: bill.amount.toFixed(2), cu: 'INR', tn: about }).toString().replaceAll('+', '%20')}`
-  return (
-    <>
-      <div className="discount">
-        <label className="field">Discount
-          <input inputMode="numeric" placeholder="0" value={discountText} onChange={(e) => setDiscountText(e.target.value.replace(/\D/g, '').slice(0, 5))} />
-        </label>
-        <select aria-label="Discount in" value={discountUnit} onChange={(e) => setDiscountUnit(e.target.value as '₹' | '%')}>
-          <option>₹</option>
-          <option>%</option>
-        </select>
-      </div>
-      <Totals bill={bill} taxPercent={taxPercent} />
-      <div className="row total"><span>To collect</span><b>{valid ? money(bill.amount) : '–'}</b></div>
-      <fieldset className="methods">
-        <legend>How did they pay?</legend>
-        {(['Cash', 'UPI', 'Card'] as PayMethod[]).map((m) => (
-          <label key={m}>
-            <input type="radio" name="method" checked={method === m} onChange={() => setMethod(m)} /> {m}
-          </label>
-        ))}
-      </fieldset>
-      {method === 'UPI' && valid && bill.amount > 0 && (upiId ? (
-        <div className="qr">
-          <Qr text={upi} label={`UPI payment of ${money(bill.amount)} to ${upiId}`} />
-          <p>{money(bill.amount)} to {upiId}</p>
-        </div>
-      ) : (
-        <p className="muted">Add your UPI ID in Settings to show a payment QR here.</p>
-      ))}
-      <p className="muted">Check that the money has arrived first. The app only records it.</p>
-      <button className="primary" disabled={!method || !valid || busy} onClick={() => onPaid(method!, discount, bill.amount)}>
-        {!valid ? 'Discount is more than the bill' : method ? `Record ${money(bill.amount)} by ${method}` : 'Choose how they paid'}
-      </button>
-    </>
-  )
-}
-
-/** Food sold to take away: pick from the menu, take the money, and the bill is closed. */
-function Counter({ d }: { d: ReturnType<typeof useDraft> }) {
-  const { menu } = useHotel()
-  const { act, busy } = useAct('owner')
-  const [paying, setPaying] = useState(false)
-  const [done, setDone] = useState<{ amount: number; method: PayMethod; bill?: Bill }>()
-  const [printing, setPrinting] = useState<Bill>()
-  // The same sale keeps its id, so trying again after a lost connection cannot record it twice.
-  const attempt = useRef({ sale: '', id: '' })
-  const pay = async (method: PayMethod, discount: number, total: number) => {
-    const sale = { cart: Object.fromEntries(d.lines.map((l) => [cartKey(l), l.qty])), note: d.draft.note, method, discount, total }
-    const key = JSON.stringify(sale)
-    if (attempt.current.sale !== key) attempt.current = { sale: key, id: crypto.randomUUID() }
-    const { id } = attempt.current
-    if (!(await act({ type: 'counter', id, ...sale }))) return
-    attempt.current = { sale: '', id: '' }
-    d.clear()
-    setPaying(false)
-    setDone({ amount: total, method })
-    // Only for the print button. The sale is saved even if this fails.
-    const bill = await getBills(null, 10).then((list) => list.find((b) => b.id === id), () => undefined)
-    setDone((now) => now && { ...now, bill })
-  }
-  return (
-    <>
-      <div className="row head">
-        <h1 className="page">Counter sale</h1>
-        {d.count > 0 && (
-          <button className="quiet" onClick={() => ask('Remove every dish from this sale?') && d.clear()}><Trash2 size={18} /> Empty this sale</button>
-        )}
-      </div>
-      <p className="muted">Takeaway and parcel orders. Pick the dishes, take the money, done.</p>
-      <MenuList menu={menu} cart={d.draft.cart} setCart={d.setCart} catering />
-      {d.count > 0 && (
-        <button className="primary dock guest" onClick={() => setPaying(true)}>
-          {plural(d.count, 'item')} · {money(d.total)}
-          <span>Take payment</span>
-        </button>
-      )}
-      {paying && d.count > 0 && (
-        <Sheet title="Counter sale" onClose={() => setPaying(false)}>
-          <ul className="dishes">
-            {d.lines.map((l) => {
-              const soldOut = menu.find((x) => x.id === l.dishId)!.soldOut
-              return (
-                <li className="dish" key={l.name}>
-                  <div className="grow">
-                    <b>{dishText(l.name)}</b>
-                    <span>{soldOut ? 'Sold out. Please remove.' : money(l.price * l.qty)}</span>
-                  </div>
-                  <Stepper line={l} soldOut={soldOut} cart={d.draft.cart} setCart={d.setCart} />
-                </li>
-              )
-            })}
-          </ul>
-          <label className="field">Customer name or note (optional)
-            <input maxLength={MAX_NOTE} value={d.draft.note} onChange={(e) => d.setNote(e.target.value)} />
-          </label>
-          <Payment subtotal={d.total} about="Counter" busy={busy || d.soldOut} onPaid={pay} />
-        </Sheet>
-      )}
-      {done && (
-        <Sheet title="Sale saved" onClose={() => setDone(undefined)}>
-          <p className="big">{money(done.amount)} by {done.method}</p>
-          <p className="muted">The bill is saved in History.</p>
-          {done.bill && <PrintReceipt bill={done.bill} onWindow={() => setPrinting(done.bill)} />}
-          <button className="primary" onClick={() => setDone(undefined)}>New sale</button>
-        </Sheet>
-      )}
-      {printing && <Print onDone={() => setPrinting(undefined)}><Receipt bill={printing} /></Print>}
-    </>
-  )
-}
-
-/** Subtotal, discount and tax, shown only when they change the amount. */
-function Totals({ bill, taxPercent }: { bill: Pick<Bill, 'subtotal' | 'discount' | 'tax'>; taxPercent?: number }) {
-  if (!bill.discount && !bill.tax) return null
-  return (
-    <>
-      <div className="row"><span>Subtotal</span><span>{money(bill.subtotal)}</span></div>
-      {bill.discount > 0 && <div className="row"><span>Discount</span><span>−{money(bill.discount)}</span></div>}
-      {bill.tax > 0 && <div className="row"><span>Tax{taxPercent ? ` ${taxPercent}%` : ''}</span><span>{money(bill.tax)}</span></div>}
-    </>
-  )
-}
-
-function Receipt({ bill }: { bill: Bill }) {
-  const { settings, demo } = useHotel()
-  return (
-    <div className="receipt">
-      <h1>{brand.name}</h1>
-      <p translate="no">{settings.address}</p>
-      {settings.phone && <p>Phone {settings.phone}</p>}
-      {settings.gstin && <p>GSTIN {settings.gstin}</p>}
-      <p>Bill {bill.no}, {placeName(bill.orders[0])}<br />{dateTime(bill.paidAt)}</p>
-      <ul className="lines">
-        {mergeLines(bill.orders).map((l) => (
-          <li key={`${l.dishId}@${l.price}`}><span>{l.qty} × {dishText(l.name)}</span><span>{money(l.price * l.qty)}</span></li>
-        ))}
-      </ul>
-      <Totals bill={bill} />
-      <div className="row total"><span>Paid by {bill.method}</span><b>{money(bill.amount)}</b></div>
-      <p>{demo ? 'Demo receipt' : settings.receiptNote}</p>
-    </div>
-  )
-}
-
-/** On Android the receipt goes straight to the printer. Elsewhere, or for a PDF, the phone's print window opens. */
-function PrintReceipt({ bill, onWindow }: { bill: Bill; onWindow: () => void }) {
-  const { settings, demo } = useHotel()
-  const [busy, setBusy] = useState(false)
-  if (!onAndroid) return <button onClick={onWindow}><Printer size={18} /> Print receipt</button>
-  const run = async () => {
-    setBusy(true)
-    // A second tap while the first is on its way would print twice.
-    setTimeout(() => setBusy(false), 3000)
-    try {
-      await printNow(bill, settings, demo)
-    } catch {
-      onWindow()
-    }
-  }
-  return (
-    <div className="printing-row">
-      <button className="go" disabled={busy} onClick={run}><Printer size={18} /> Print receipt</button>
-      <button className="quiet" onClick={onWindow}>PDF or other printer</button>
-    </div>
-  )
-}
-
-const PAGE = 30
-
-function History() {
-  const { nextBill, demo } = useHotel()
-  const [query, setQuery] = useState('')
-  const [limit, setLimit] = useState(PAGE)
-  const [bills, setBills] = useState<{ list: Bill[]; end: boolean; upTo?: string }>()
-  const [failed, setFailed] = useState(false)
-  const [printing, setPrinting] = useState<Bill>()
-  const found = (bills?.list ?? []).filter(matchBill(query))
-  const upTo = `${nextBill} ${demo}`
-  const fresh = bills?.upTo === upTo
-  const enough = fresh && (bills.end || found.length >= limit)
-
-  // Bills come newest first. Keep reading older ones until the screen is full or there are none left.
-  useEffect(() => {
-    if (enough || failed) return
-    let current = true
-    const old = fresh ? bills.list : []
-    const size = query.trim() ? 500 : PAGE
-    const timer = setTimeout(() => {
-      getBills(old.at(-1)?.no ?? null, size).then(
-        (page) => current && setBills({ list: [...old, ...page], end: page.length < size, upTo }),
-        () => {
-          if (!current) return
-          setFailed(true)
-          notify('Could not load the bills. Check the internet and try again.', true)
-        },
-      )
-    }, query.trim() ? 250 : 0)
-    return () => {
-      current = false
-      clearTimeout(timer)
-    }
-  }, [enough, failed, bills, upTo, query])
-
-  const days = new Map<number, Bill[]>()
-  for (const b of found.slice(0, limit)) {
-    const day = dayOf(b.paidAt)
-    days.set(day, [...(days.get(day) ?? []), b])
-  }
-  const today = dayOf(Date.now())
-  return (
-    <div className="narrow">
-      <h1 className="page">Settled bills</h1>
-      <label className="search">
-        <Search size={20} />
-        <input
-          type="search"
-          placeholder="Bill, table, dish, waiter, date"
-          aria-label="Search bills"
-          value={query}
-          onChange={(e) => {
-            setQuery(e.target.value)
-            setLimit(PAGE)
-            setFailed(false)
-          }}
-        />
-      </label>
-      {[...days].map(([day, list]) => (
-        <section key={day} className="card billtable">
-          <h2>{day === today ? 'Today' : day === today - 1 ? 'Yesterday' : dayLabel(day, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }, dates())}</h2>
-          <div className="cols muted" aria-hidden="true"><span>Bill</span><span>Table</span><span>Time</span><span>Paid by</span><span>Amount</span></div>
-          {list.map((b) => (
-            <details key={b.id}>
-              <summary className="cols">
-                <b><span className="sr">Bill </span>{b.no}</b>
-                <span><span className="sr">Table </span>{b.table || (b.orders[0].online ? '–' : 'Counter')}</span>
-                <span>{clock(b.paidAt)}</span>
-                <span>{b.method}</span>
-                <b>{money(b.amount)}</b>
-              </summary>
-              <ul className="lines">
-                {mergeLines(b.orders).map((l) => (
-                  <li key={`${l.dishId}@${l.price}`}><span><b>{l.qty}</b> × {dishText(l.name)}</span><span>{money(l.price * l.qty)}</span></li>
-                ))}
-              </ul>
-              <Totals bill={b} />
-              {b.orders[0].note && b.table === 0 && <p className="note" translate="no">{b.orders[0].note}</p>}
-              {b.orders[0].online && <div className="row total"><span>{placeName(b.orders[0])}</span><b>{money(b.amount)}</b></div>}
-              <PrintReceipt bill={b} onWindow={() => setPrinting(b)} />
-            </details>
-          ))}
-        </section>
-      ))}
-      {failed ? (
-        <button onClick={() => setFailed(false)}>Try again</button>
-      ) : !enough ? (
-        <p className="empty" role="status">{query.trim() ? 'Searching…' : 'Loading…'}</p>
-      ) : !found.length ? (
-        <p className="empty">{query.trim() ? 'No bill matches. Try a bill number, table or dish.' : 'No settled bills yet.'}</p>
-      ) : (
-        (found.length > limit || !bills.end) && <button onClick={() => setLimit(limit + PAGE)}>Show older bills</button>
-      )}
-      {printing && <Print onDone={() => setPrinting(undefined)}><Receipt bill={printing} /></Print>}
-    </div>
   )
 }

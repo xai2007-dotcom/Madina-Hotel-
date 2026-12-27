@@ -1,8 +1,5 @@
 import { brand } from '../brand'
-import { mergeLines, placeName } from './engine'
-import { dateTime, money } from './format'
-import { dishText, t } from './lang'
-import type { Bill, Settings } from './types'
+import type { SlipRow } from './slip'
 
 /** Dots across an 80 mm roll. The receipt is sent as a picture, so ₹ and Hindi print on any ESC/POS printer. */
 const WIDTH = 576
@@ -11,26 +8,14 @@ type Row = { left?: string; right?: string; center?: string; size: number; font?
 
 export const onAndroid = /Android/.test(navigator.userAgent)
 
-function rows(bill: Bill, settings: Settings, demo: boolean): Row[] {
-  const list: Row[] = [{ center: brand.name, size: 68, font: 'Marcellus', gap: 6 }]
-  const center = (text: string, size = 26) => text && list.push({ center: t(text), size })
-  const pair = (left: string, right: string, size = 32, gap = 4) => list.push({ left: t(left), right, size, gap })
-  if (settings.address) list.push({ center: settings.address, size: 26 })
-  center(settings.phone && `Phone ${settings.phone}`)
-  center(settings.gstin && `GSTIN ${settings.gstin}`)
-  list.push({ size: 0, rule: true })
-  center(`Bill ${bill.no}, ${placeName(bill.orders[0])}`, 34)
-  center(dateTime(bill.paidAt), 28)
-  list.push({ size: 0, rule: true })
-  for (const l of mergeLines(bill.orders)) list.push({ left: `${l.qty} × ${dishText(l.name)}`, right: money(l.price * l.qty), size: 32, gap: 6 })
-  list.push({ size: 0, rule: true })
-  if (bill.discount || bill.tax) pair('Subtotal', money(bill.subtotal))
-  if (bill.discount) pair('Discount', `−${money(bill.discount)}`)
-  if (bill.tax) pair('Tax', money(bill.tax))
-  pair(`Paid by ${bill.method}`, money(bill.amount), 46, 10)
-  center(demo ? 'Demo receipt' : settings.receiptNote, 28)
-  return list
-}
+const rows = (slip: SlipRow[]): Row[] => [
+  { center: brand.name, size: 68, font: 'Marcellus', gap: 6 },
+  ...slip.map((r): Row => {
+    if (r.kind === 'rule') return { size: 0, rule: true }
+    if (r.kind === 'center') return { center: r.text, size: r.size === 'big' ? 34 : r.size === 'small' ? 26 : 28 }
+    return { left: r.left, right: r.right, size: r.big ? 44 : 32, gap: r.big ? 10 : 6 }
+  }),
+]
 
 function wrap(c: CanvasRenderingContext2D, text: string, max: number) {
   const lines: string[] = []
@@ -104,8 +89,8 @@ async function job(list: Row[]) {
 }
 
 /** Prints at once through the RawBT app, with no print window. Android opens its store page if the app is missing. */
-export async function printNow(bill: Bill, settings: Settings, demo: boolean) {
+export async function printNow(slip: SlipRow[]) {
   const a = document.createElement('a')
-  a.href = `intent:base64,${await job(rows(bill, settings, demo))}#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;end;`
+  a.href = `intent:base64,${await job(rows(slip))}#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;end;`
   a.click()
 }
