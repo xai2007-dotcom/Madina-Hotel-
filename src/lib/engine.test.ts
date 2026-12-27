@@ -295,3 +295,22 @@ describe('Swiggy and Zomato orders', () => {
     expect(() => run(run(open(), 'waiter', add('a')), 'owner', { ...settle(['a']), table: 0 } as Action)).toThrow('no open bill')
   })
 })
+
+describe('counter sales', () => {
+  const sale = (extra = {}): Action => ({ type: 'counter', id: 'c1', cart: { '1h': 2, 2: 1 }, note: 'Rahul', method: 'Cash', discount: 35, total: 500, ...extra })
+  it('are ordered, paid and closed in one step', () => {
+    const s = run(fresh(), 'owner', sale())
+    expect(s.orders).toEqual([])
+    expect(s.bills[0]).toMatchObject({ no: 1, table: 0, subtotal: 535, discount: 35, amount: 500, method: 'Cash' })
+    expect(s.bills[0].orders[0]).toMatchObject({ table: 0, by: 'Counter', note: 'Rahul', status: 3 })
+    expect([s.nextBill, s.nextOrder, ordersToday(s, NOW)]).toEqual([2, 102, 1])
+    expect(run(s, 'owner', sale())).toBe(s)
+  })
+  it('refuse a wrong total, a sold-out dish, an unknown payment and other roles', () => {
+    expect(() => run(fresh(), 'owner', sale({ total: 499 }))).toThrow('The bill changed')
+    expect(() => run(fresh(), 'owner', sale({ method: 'Swiggy' }))).toThrow('how they paid')
+    expect(() => run(fresh(), 'owner', sale({ cart: {} }))).toThrow('empty')
+    expect(() => run(run(fresh(), 'owner', { type: 'soldOut', dishId: 2, value: true }), 'owner', sale())).toThrow('sold out')
+    for (const role of ['guest', 'waiter', 'kitchen'] as Role[]) expect(() => run(fresh(), role, sale())).toThrow('cannot do that')
+  })
+})

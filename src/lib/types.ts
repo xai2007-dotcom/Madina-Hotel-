@@ -39,7 +39,7 @@ export interface Online {
 export interface Order {
   id: string
   no: number
-  /** 0 for an online order. */
+  /** 0 for a counter sale or an online order. */
   table: number
   online?: Online
   lines: Line[]
@@ -116,6 +116,8 @@ export type DishInput = Pick<Dish, 'name' | 'price' | 'half' | 'veg' | 'category
 
 export type Action =
   | { type: 'place'; id: string; table: number; cart: Cart; note: string; session: number; total: number; by?: string; online?: Online }
+  /** Food sold at the counter to take away: ordered, paid and closed in one step. */
+  | { type: 'counter'; id: string; cart: Cart; note: string; method: PayMethod; discount: number; total: number }
   | { type: 'call'; id: string; table: number; kind: CallKind }
   | { type: 'resolveCall'; id: string }
   | { type: 'advance'; id: string; from: Status }

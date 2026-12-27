@@ -1,3 +1,4 @@
+import { brand } from '../../../src/brand.ts'
 import { apply, placeName, RuleError } from '../../../src/lib/engine.ts'
 import type { Action, Role, State } from '../../../src/lib/types.ts'
 import { isPushService, newKeys, push, type Keys, type Phone } from './push.ts'
@@ -99,11 +100,13 @@ export async function handle(req: Request, env: Env): Promise<Response> {
       return reply({ ok: true })
     }
 
+    if (action.type === 'place' && action.online && !brand.onlineOrders) return reply({ error: 'Unknown request.' }, 400)
+
     for (let tries = 0; tries < 8; tries++) {
       const { me, rev, state } = (await rpc('hotel_load', {
         p_user: user,
         p_token: typeof body.token === 'string' ? body.token : null,
-        p_order: action.type === 'place' ? action.id : null,
+        p_order: action.type === 'place' || action.type === 'counter' ? action.id : null,
       })) as { me: Me; rev: number; state: State }
       const as = body.as as Role
       // The owner may use every section. Everyone else only their own, and anyone may order as a guest.

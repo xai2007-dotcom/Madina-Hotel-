@@ -150,6 +150,17 @@ Nothing waiting | Kuch ready nahi rakha | कुछ तैयार नहीं
 Extra for this table | Is table ka extra order | इस टेबल का एक्स्ट्रा ऑर्डर
 Just now | Abhi | अभी
 {} min | {1} min | {1} मिनट
+Counter | Counter | काउंटर
+Counter sale | Counter sale | काउंटर बिक्री
+Takeaway and parcel orders. Pick the dishes, take the money, done. | Parcel aur bahar ke orders. Dish chuno, paisa lo, ho gaya. | पार्सल और बाहर के ऑर्डर। डिश चुनें, पैसा लें, हो गया।
+Take payment | Payment lo | भुगतान लें
+Customer name or note (optional) | Customer ka naam ya note (zaroori nahi) | ग्राहक का नाम या नोट (ज़रूरी नहीं)
+Empty this sale | Sab hatao | सब हटाएं
+Remove every dish from this sale? | Is sale ki saari dishes hata dein? | इस बिक्री की सारी डिश हटा दें?
+Sale saved | Sale save ho gayi | बिक्री सेव हो गई
+{} by {*} | {1}, {2} | {1}, {2}
+New sale | Nayi sale | नई बिक्री
+The bill is saved in History. | Bill History mein save hai. | बिल पुराने बिल में सेव है।
 Overview | Overview | सारांश
 Bills | Bills | बिल
 Bills ({}) | Bills ({1}) | बिल ({1})
@@ -201,6 +212,7 @@ Record {} by {*} | {1} {2} se mila, likh lo | {1} {2} से मिला, द�
 Choose how they paid | Payment ka tareeka chuno | भुगतान का तरीका चुनें
 Phone {*} | Phone {1} | फोन {1}
 Bill {}, Table {} | Bill {1}, Table {2} | बिल {1}, टेबल {2}
+Bill {}, Counter | Bill {1}, Counter | बिल {1}, काउंटर
 Paid by {*} | Payment: {1} | भुगतान: {1}
 Demo receipt | Demo receipt | डेमो रसीद
 Thank you. Please visit again. | Dhanyavaad. Phir aaiye. | धन्यवाद। फिर पधारें।

@@ -2,7 +2,7 @@ import { brand } from '../brand.ts'
 import { CATEGORIES, isCatering, seedMenu } from './menu.ts'
 import { sampleState } from './sample.ts'
 import { dayOf, money } from './format.ts'
-import type { Action, Bill, Cart, Dish, DishInput, Line, Online, OnlineApp, Order, PlanId, PriceChange, Role, State, Status } from './types.ts'
+import type { Action, Bill, Cart, Dish, DishInput, Line, Online, OnlineApp, Order, PayMethod, PlanId, PriceChange, Role, State, Status } from './types.ts'
 
 export const MAX_OPEN_ORDERS = 15
 export const MAX_NOTE = 160
@@ -24,7 +24,7 @@ const ALLOWED: Record<Role, Action['type'][]> = {
   waiter: ['place', 'resolveCall', 'advance', 'cancel'],
   kitchen: ['advance', 'resolveCall'],
   owner: [
-    'resolveCall', 'cancel', 'settle', 'soldOut', 'dishAdd', 'dishEdit', 'dishRemove', 'bulkPrice', 'undoPrices',
+    'counter', 'resolveCall', 'cancel', 'settle', 'soldOut', 'dishAdd', 'dishEdit', 'dishRemove', 'bulkPrice', 'undoPrices',
     'settings', 'staffSave', 'staffRemove', 'planRequest', 'reset', 'sample',
   ],
 }
@@ -69,8 +69,8 @@ export const portions = (d: Dish): Omit<Line, 'qty'>[] =>
     : [{ dishId: d.id, name: d.name, price: d.price }]
 export const cartLines = (menu: Dish[], cart: Cart): Line[] =>
   menu.flatMap((d) => portions(d).filter((l) => cart[cartKey(l)]).map((l) => ({ ...l, qty: cart[cartKey(l)] })))
-/** Where an order goes: a table, or a rider. */
-export const placeName = (o: Pick<Order, 'table' | 'online'>) => (o.online ? `${o.online.app} ${o.online.ref}` : `Table ${o.table}`)
+/** Where an order goes: a table, a rider, or over the counter. */
+export const placeName = (o: Pick<Order, 'table' | 'online'>) => (o.online ? `${o.online.app} ${o.online.ref}` : o.table ? `Table ${o.table}` : 'Counter')
 export const isTable = (s: State, t: number) => Number.isInteger(t) && t >= 1 && t <= s.settings.tables
 export const tableList = (s: State) => Array.from({ length: s.settings.tables }, (_, i) => i + 1)
 export const planOf = (s: State) => PLANS.find((p) => p.id === s.plan)!
@@ -113,6 +113,36 @@ function checkOnline(role: Role, { app, ref, amount }: Online): Online {
   if (!Number.isInteger(amount) || amount < 1 || amount > 99_999) fail(`Enter the ${app} bill amount in rupees.`)
   return { app, ref, amount }
 }
+function checkCart(s: State, role: Role, cart: Cart, note: string): Line[] {
+  if (note.length > MAX_NOTE) fail(`Keep the note under ${MAX_NOTE} characters.`)
+  const picked = Object.entries(cart)
+  if (!picked.length) fail('Your cart is empty.')
+  for (const [id, qty] of picked) {
+    const dish = s.menu.find((d) => portions(d).some((l) => cartKey(l) === id)) ?? fail('A dish is no longer on the menu.')
+    if (role === 'guest' && isCatering(dish.category)) fail('Please ask at the counter for catering.')
+    if (dish.soldOut) fail(`${dish.name} just sold out. Remove it and try again.`)
+    if (!Number.isInteger(qty) || qty < 1 || qty > 99) fail('Choose a quantity from 1 to 99.')
+  }
+  return cartLines(s.menu, cart)
+}
+function checkPayment(s: State, subtotal: number, a: { discount: number; method: PayMethod; total: number }) {
+  if (!Number.isInteger(a.discount) || a.discount < 0 || a.discount > subtotal) fail('The discount cannot be more than the bill.')
+  if (!['Cash', 'UPI', 'Card'].includes(a.method)) fail('Choose how they paid.')
+  const totals = billTotals(subtotal, a.discount, s.settings.taxPercent)
+  if (totals.amount !== a.total) fail('The bill changed. Check the new total first.')
+  return totals
+}
+/** One more order today, unless the plan's limit is reached. */
+function countOrder(s: State, role: Role, now: number) {
+  const count = ordersToday(s, now) + 1
+  if (count > planOf(s).limit)
+    fail(
+      role === 'guest'
+        ? 'We cannot take more orders in the app today. Please ask the counter.'
+        : 'Today’s order limit is reached. The owner can upgrade in Settings, Subscription.',
+    )
+  return { day: dayOf(now), count }
+}
 function checkDish(s: State, d: DishInput, id?: number): DishInput {
   const name = d.name.trim()
   if (!name || name.length > 60) fail('Enter a dish name of up to 60 characters.')
@@ -138,26 +168,11 @@ export function apply(s: State, role: Role, a: Action, now: number): State {
       if (s.orders.some((o) => o.id === a.id) || s.bills.some((b) => b.orders.some((o) => o.id === a.id))) return s
       if (a.session !== sessionOf(s, a.table)) fail('This table’s bill was closed. Start a new order.')
       if (online && s.orders.some((o) => o.online?.app === online.app && o.online.ref === online.ref)) fail(`${online.app} order ${online.ref} is already added.`)
-      if (a.note.length > MAX_NOTE) fail(`Keep the note under ${MAX_NOTE} characters.`)
-      const picked = Object.entries(a.cart)
-      if (!picked.length) fail('Your cart is empty.')
-      for (const [id, qty] of picked) {
-        const dish = s.menu.find((d) => portions(d).some((l) => cartKey(l) === id)) ?? fail('A dish is no longer on the menu.')
-        if (role === 'guest' && isCatering(dish.category)) fail('Please ask at the counter for catering.')
-        if (dish.soldOut) fail(`${dish.name} just sold out. Remove it and try again.`)
-        if (!Number.isInteger(qty) || qty < 1 || qty > 99) fail('Choose a quantity from 1 to 99.')
-      }
-      const lines = cartLines(s.menu, a.cart)
+      const lines = checkCart(s, role, a.cart, a.note)
       if (linesTotal(lines) !== a.total) fail('A price just changed. Check the new total and send again.')
       if (!online && s.orders.filter((o) => o.table === a.table).length >= MAX_OPEN_ORDERS)
         fail('This table has too many open orders. Please ask the counter.')
-      const count = ordersToday(s, now) + 1
-      if (count > planOf(s).limit)
-        fail(
-          role === 'guest'
-            ? 'We cannot take more orders in the app today. Please ask the counter.'
-            : 'Today’s order limit is reached. The owner can upgrade in Settings, Subscription.',
-        )
+      const daily = countOrder(s, role, now)
       const placed: Order = {
         id: a.id,
         no: s.nextOrder,
@@ -170,7 +185,19 @@ export function apply(s: State, role: Role, a: Action, now: number): State {
         status: 0,
         placedAt: now,
       }
-      return { ...s, orders: [...s.orders, placed], nextOrder: s.nextOrder + 1, daily: { day: dayOf(now), count } }
+      return { ...s, orders: [...s.orders, placed], nextOrder: s.nextOrder + 1, daily }
+    }
+    case 'counter': {
+      // A retry of a sale that already went through is a success, not a second sale.
+      if (s.bills.some((b) => b.id === a.id)) return s
+      const lines = checkCart(s, role, a.cart, a.note)
+      const totals = checkPayment(s, linesTotal(lines), a)
+      const daily = countOrder(s, role, now)
+      const order: Order = {
+        id: a.id, no: s.nextOrder, table: 0, lines, note: a.note.trim(), source: 'Waiter', by: 'Counter', status: 3, placedAt: now,
+      }
+      const bill: Bill = { id: a.id, no: s.nextBill, table: 0, orders: [order], ...totals, method: a.method, paidAt: now }
+      return { ...s, bills: [...s.bills, bill], nextBill: s.nextBill + 1, nextOrder: s.nextOrder + 1, daily }
     }
     case 'call': {
       if (!isTable(s, a.table)) fail('Unknown table. Please ask a waiter.')
@@ -205,11 +232,7 @@ export function apply(s: State, role: Role, a: Action, now: number): State {
       if (!group.length) fail('This table has no open bill.')
       if (group.some((o) => o.status !== 3)) fail('Some orders are not served yet.')
       if (group.map((o) => o.id).join() !== a.orderIds.join()) fail('The bill changed. Check the new total first.')
-      const subtotal = ordersTotal(group)
-      if (!Number.isInteger(a.discount) || a.discount < 0 || a.discount > subtotal) fail('The discount cannot be more than the bill.')
-      if (!['Cash', 'UPI', 'Card'].includes(a.method)) fail('Choose how they paid.')
-      const totals = billTotals(subtotal, a.discount, s.settings.taxPercent)
-      if (totals.amount !== a.total) fail('The bill changed. Check the new total first.')
+      const totals = checkPayment(s, ordersTotal(group), a)
       const bill = {
         id: a.id,
         no: s.nextBill,
