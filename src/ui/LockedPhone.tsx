@@ -14,13 +14,13 @@ function check(): State {
 
 const TEXT: Record<State, string> = {
   unsupported: 'This browser cannot send notifications. Use Chrome.',
-  install: 'To get "order ready" on a locked phone, install the app from the home page first.',
+  install: 'To get the bell on a locked phone, install the app from the home page first.',
   blocked: 'Notifications are blocked. Allow them for this site in the phone’s settings.',
-  off: 'Get "order ready" even when the phone is locked.',
+  off: 'Get the bell even when the phone is locked.',
   on: 'Notifications are on for this phone.',
 }
 
-/** Lets a waiter turn on notifications for a locked phone, and try one. */
+/** Lets a waiter or cook turn on notifications for a locked phone, and try one. */
 export function LockedPhone() {
   const [state, setState] = useState(check)
   const [busy, setBusy] = useState(false)

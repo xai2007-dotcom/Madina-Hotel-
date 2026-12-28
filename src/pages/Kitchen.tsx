@@ -1,13 +1,13 @@
-import { Volume2, VolumeX } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { cartKey, placeName } from '../lib/engine'
 import { clock, dayOf, dueTime } from '../lib/format'
 import { dishText } from '../lib/lang'
-import { play } from '../lib/sound'
 import { useHotel } from '../lib/store'
 import type { Order, Status } from '../lib/types'
 import { Calls, useAct, useNow } from '../ui/common'
 import { StaffBar } from '../ui/Gate'
+import { LockedPhone } from '../ui/LockedPhone'
+import { OrderAlert } from '../ui/OrderAlert'
 
 const COLUMNS: { status: Status; title: string; button: string; empty: string }[] = [
   { status: 0, title: 'New', button: 'Start preparing', empty: 'No new orders' },
@@ -15,39 +15,18 @@ const COLUMNS: { status: Status; title: string; button: string; empty: string }[
   { status: 2, title: 'Ready', button: 'Mark served', empty: 'Nothing waiting' },
 ]
 
-const chime = (audio: AudioContext) => play(audio, [880, 1175], 0.18, 0.35)
-
 export function Kitchen() {
-  const { orders } = useHotel()
+  const { orders, me } = useHotel()
   const now = useNow()
   const [stage, setStage] = useState<Status>(0) // the one column a phone shows
-  // Browsers only allow sound after a tap, so the alert has to be switched on.
-  const [audio, setAudio] = useState<AudioContext>()
-  const newest = Math.max(0, ...orders.map((o) => o.no))
-  const seen = useRef(newest)
-  useEffect(() => {
-    if (audio && newest > seen.current) chime(audio)
-    seen.current = newest
-  }, [newest, audio])
-  const toggle = () => {
-    if (audio) {
-      void audio.close()
-      setAudio(undefined)
-    } else {
-      const next = new AudioContext()
-      chime(next)
-      setAudio(next)
-    }
-  }
   return (
     <div className="kitchen">
-      <StaffBar section="kitchen">
-        <button className="ghost" aria-label="Sound" aria-pressed={!!audio} onClick={toggle}>
-          {audio ? <Volume2 size={20} /> : <VolumeX size={20} />} <span className="roomy">{audio ? 'Sound on' : 'Sound off'}</span>
-        </button>
-      </StaffBar>
+      <StaffBar section="kitchen" />
       <main className="wrap wide">
+        <OrderAlert role="kitchen" />
         <Calls role="kitchen" />
+        {/* New orders go to kitchen logins only, so the owner looking in is not offered them. */}
+        {me.role === 'kitchen' && <LockedPhone />}
         <h1 className="sr">Kitchen orders</h1>
         <Booked now={now} />
         <div className="stages">
@@ -129,7 +108,7 @@ function Card({ order: o, button, now }: { order: Order; button: string; now: nu
       </ul>
       {o.note && <p className="note" translate="no">{o.note}</p>}
       <button className="primary" disabled={busy} onClick={() => act({ type: 'advance', id: o.id, from: o.status })}>
-        {o.online && o.status === 2 ? 'Given to rider' : o.billId && o.status === 2 ? 'Handed over' : button}
+        {o.online && o.status === 2 ? 'Given to rider' : button}
       </button>
     </article>
   )

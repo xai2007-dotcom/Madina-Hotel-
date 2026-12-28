@@ -5,7 +5,7 @@ Table ordering for Madina Hotel, Vasai West: 12 tables, 215 items on the menu ca
 | Screen | Address | Who | What it does |
 |---|---|---|---|
 | Waiter | `#/waiter` | Name and PIN | Table status, take orders, mark served, cancel new orders |
-| Kitchen | `#/kitchen` | Name and PIN | New, Preparing and Ready columns, sound alert |
+| Kitchen | `#/kitchen` | Name and PIN | New, Preparing and Ready columns, ring for every new order |
 | Owner | `#/owner` | Email and password | Sales, counter sales, catering bookings, bills, history and all settings. Can also open Waiter and Kitchen |
 | Menu | `#/menu` | Anyone | Read-only menu |
 | Table | `#/table/7` | Anyone | Phone ordering, only while Table QR is on in Settings |

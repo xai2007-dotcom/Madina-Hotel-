@@ -17,11 +17,11 @@ Pehla hissa batata hai ki app kya karta hai. Doosra hissa: isi se kisi dusre res
 **Table ka order**
 
 ```text
-Waiter order leta hai → Kitchen banata hai → Ready: waiter ke phone par ghanti → Serve
-→ usi table ke naye order usi bill mein → Owner paisa leta hai → Print → History
+Waiter order leta hai → kitchen mein ghanti → Kitchen banata hai → Ready: waiter ke phone par ghanti → Serve
+→ usi table ke naye order usi bill mein → Owner: Settle bill → Print bill → paisa mila, mode chuno → Print receipt → History
 ```
 
-**Takeaway:** Owner → Counter → dish chuno → paisa lo → order kitchen mein → ready par owner ko ghanti → de diya.
+**Takeaway:** Owner → Counter → dish chuno → paisa lo → receipt print. Kitchen mein nahi jaata.
 
 **Catering:** Owner → Counter → Catering bookings → naam, date, advance → beech mein part payment → delivery par baaki paisa
 → bill.
@@ -130,13 +130,13 @@ short animations. Slow phones are normal here.
 Already working, keep all of it:
 
 - Owner, waiter and kitchen screens. The owner can open every section.
-- One bill per table: later orders join it until it is settled. Discount, tax, UPI QR, printed receipt.
-- Kitchen columns, new order sound, "Extra for this table" tag.
-- Ring and pop-up on the waiter's phone when an order is ready, and a notification when the phone is locked.
+- One bill per table: later orders join it until it is settled. Discount, tax, UPI QR. The bill can be printed before the guest pays, and the receipt after, with how they paid.
+- Kitchen columns, "Extra for this table" tag.
+- Loud ring and pop-up until someone answers: in the kitchen for every new order, on the waiter's phone when an order is ready. On a locked phone a notification, repeated up to five times.
 - Veg and non-veg marks and filters, dish search, sold out switch.
 - Bill history by day with search. Sales reports by day, dish and waiter.
 - Swiggy and Zomato orders typed in by a waiter: kitchen, rider handover, own totals. Not an automatic link to their apps. Off by default: `onlineOrders` in `src/brand.ts`.
-- Counter sales: the owner picks dishes for a takeaway order and takes the money. The bill closes at once and the kitchen gets the order, unless that is switched off. The owner's screen rings when it is ready.
+- Counter sales: the owner picks dishes for a takeaway order and takes the money. The bill closes at once. The order does not go to the kitchen screen.
 - Corrections: a closed bill can be cancelled with a reason, or corrected. A correction cancels the old bill and makes a new one on the same day. Cancelled bills stay in History and count nowhere.
 - Catering bookings: customer, delivery date, advance, part payments and balance. Money counts on the day it comes in. The bill is made on delivery. The kitchen sees today's and tomorrow's, without money or phone numbers.
 - Receipts: on Android they go straight to an 80 mm ESC/POS printer through the RawBT app (`src/lib/receipt.ts`); elsewhere the print window opens.
@@ -177,6 +177,7 @@ Before anything reaches the project, tell the user in plain words what will be c
    3. `*_half_full_menu.sql`, only the part above `delete from private.dishes`. The rest is Madina's own menu.
    4. `*_online_orders.sql`
    5. `*_corrections_catering.sql`
+   6. `*_kitchen_bell.sql`
 
    Skip `connection_test`, `hotel_menu`, `remove_dish_photos` and `cold_drinks`.
 2. Apply the menu: `npm run -s seed` prints the SQL from `brand.ts` and `menu.ts`.
@@ -195,7 +196,7 @@ publishable key.
 - `npm test` and `npm run build`.
 - Three separate browser windows as owner, waiter and kitchen: log in, order, cook, ring, serve, **order again on the same
   table, settle one bill**, find it in history, print.
-- A counter sale through the kitchen, a corrected and a cancelled bill, and a catering booking with an advance, a part
+- A counter sale that stays out of the kitchen, a corrected and a cancelled bill, and a catering booking with an advance, a part
   payment, delivery, and one cancelled with money given back. The day's total must match each time.
 - Every screen in English, Hinglish and Hindi.
 - Wrong price, wrong PIN five times, 20 orders at once, a guest trying owner actions. All must be refused or handled.

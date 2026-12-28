@@ -1,13 +1,13 @@
 import { Printer } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { brand } from '../brand'
 import { billTotals, PAY } from '../lib/engine'
 import { money } from '../lib/format'
 import { onAndroid, printNow } from '../lib/receipt'
-import type { SlipRow } from '../lib/slip'
-import { useHotel } from '../lib/store'
+import { billSlip, type SlipRow } from '../lib/slip'
+import { getBills, useHotel } from '../lib/store'
 import type { Bill, PayMethod } from '../lib/types'
-import { Print } from './common'
+import { Print, Sheet } from './common'
 import { Qr } from './Qr'
 
 export const Methods = ({ value, onChange, title = 'How did they pay?' }: { value?: PayMethod; onChange: (m: PayMethod) => void; title?: string }) => (
@@ -36,7 +36,7 @@ export function UpiCode({ amount, about }: { amount: number; about: string }) {
 }
 
 /** Discount, how they paid, and the button that records the money. */
-export function Payment({ subtotal, about, busy, onPaid, was, missing }: {
+export function Payment({ subtotal, about, busy, onPaid, was, missing, slip }: {
   subtotal: number
   /** Shown to the guest in their UPI app. */
   about: string
@@ -45,6 +45,8 @@ export function Payment({ subtotal, about, busy, onPaid, was, missing }: {
   missing?: string
   /** The bill being corrected, to start from its values. */
   was?: { discount: number; method?: PayMethod }
+  /** The bill to hand over before they pay. */
+  slip?: (totals: ReturnType<typeof billTotals>) => SlipRow[]
   onPaid: (method: PayMethod, discount: number, amount: number) => void
 }) {
   const { taxPercent } = useHotel().settings
@@ -67,6 +69,7 @@ export function Payment({ subtotal, about, busy, onPaid, was, missing }: {
       </div>
       <Totals bill={bill} taxPercent={taxPercent} />
       <div className="row total"><span>To collect</span><b>{valid ? money(bill.amount) : '–'}</b></div>
+      {slip && valid && <PrintSlip slip={() => slip(bill)} label="Print bill" />}
       <Methods value={method} onChange={setMethod} />
       {method === 'UPI' && valid && <UpiCode amount={bill.amount} about={about} />}
       <p className="muted">Check that the money has arrived first. The app only records it.</p>
@@ -74,6 +77,32 @@ export function Payment({ subtotal, about, busy, onPaid, was, missing }: {
         {!valid ? 'Discount is more than the bill' : missing ? missing : method ? `Record ${money(bill.amount)} by ${method}` : 'Choose how they paid'}
       </button>
     </>
+  )
+}
+
+/** Once the money is recorded: how much, how they paid, and the receipt that says so. */
+export function Paid({ title, id, amount, method, done, onClose }: {
+  title: string
+  id: string
+  amount: number
+  method: PayMethod
+  /** The button that closes this. */
+  done: string
+  onClose: () => void
+}) {
+  const { settings, demo } = useHotel()
+  // The server gives the bill its number, so the receipt is read back. null: it did not come.
+  const [bill, setBill] = useState<Bill | null>()
+  useEffect(() => {
+    getBills(null, 10).then((list) => setBill(list.find((b) => b.id === id) ?? null), () => setBill(null))
+  }, [id])
+  return (
+    <Sheet title={title} onClose={onClose}>
+      <p className="big">{money(amount)} by {method}</p>
+      {bill ? <PrintSlip slip={() => billSlip(bill, settings, demo)} /> : <p>{bill === null ? 'The receipt did not load. Print it from History.' : 'Getting the receipt…'}</p>}
+      <p className="muted">The bill is saved in History.</p>
+      <button className="primary" onClick={onClose}>{done}</button>
+    </Sheet>
   )
 }
 

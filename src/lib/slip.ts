@@ -9,6 +9,7 @@ export type SlipRow =
   | { kind: 'pair'; left: string; right: string; big?: boolean }
   | { kind: 'rule' }
 
+type Totals = Pick<Bill, 'subtotal' | 'discount' | 'tax' | 'amount'>
 const center = (text: string, size?: 'big' | 'small'): SlipRow => ({ kind: 'center', text: t(text), size })
 /** Text the hotel or a guest typed. Never translated. */
 const own = (text: string, size?: 'big' | 'small'): SlipRow => ({ kind: 'center', text, size, own: true })
@@ -22,7 +23,7 @@ const head = (s: Settings): SlipRow[] => [
   rule,
 ]
 const dishes = (lines: Line[]): SlipRow[] => lines.map((l) => ({ kind: 'pair', left: `${l.qty} × ${dishText(l.name)}`, right: money(l.price * l.qty) }))
-const sums = (b: Pick<Bill, 'subtotal' | 'discount' | 'tax'>): SlipRow[] => [
+const sums = (b: Omit<Totals, 'amount'>): SlipRow[] => [
   ...(b.discount || b.tax ? [pair('Subtotal', b.subtotal)] : []),
   ...(b.discount ? [pair('Discount', -b.discount)] : []),
   ...(b.tax ? [pair('Tax', b.tax)] : []),
@@ -48,6 +49,21 @@ export function billSlip(b: Bill, s: Settings, demo: boolean): SlipRow[] {
     ...(b.booking
       ? [pair('Total', b.amount, true), ...parts(b.booking.payments), center('Fully paid')]
       : [pair(`Paid by ${b.method}`, b.amount, true)]),
+    demo ? center('Demo receipt') : own(s.receiptNote),
+  ]
+}
+
+/** What a table is handed before it pays. It has no number yet: that comes with the money. */
+export function tableSlip(table: number, lines: Line[], b: Totals, s: Settings, demo: boolean): SlipRow[] {
+  return [
+    ...head(s),
+    center(`Table ${table} bill`, 'big'),
+    center(dateTime(Date.now())),
+    rule,
+    ...dishes(lines),
+    rule,
+    ...sums(b),
+    pair('To pay', b.amount, true),
     demo ? center('Demo receipt') : own(s.receiptNote),
   ]
 }

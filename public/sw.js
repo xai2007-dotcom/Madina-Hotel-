@@ -28,20 +28,27 @@ self.addEventListener('fetch', (e) => {
 self.addEventListener('push', (e) => {
   const { title, body, tag } = e.data.json()
   const show = async () => {
-    // With the app on screen its own bell rings, so the notification stays quiet.
-    const open = (await self.clients.matchAll({ type: 'window' })).some((c) => c.visibilityState === 'visible')
-    await self.registration.showNotification(title, {
-      body, tag, icon: './icon-192.png', badge: './icon-192.png', renotify: !open, silent: open, requireInteraction: true,
-      ...(!open && { vibrate: [500, 200, 500, 200, 500, 200, 500] }),
-    })
+    // One sound is easy to miss, so it comes again until someone opens it, swipes it away or answers in the app.
+    for (let i = 0; i < 5; i++) {
+      if (i && !(await self.registration.getNotifications({ tag })).length) return
+      // With the app on screen its own bell rings, so the notification stays quiet.
+      const open = (await self.clients.matchAll({ type: 'window' })).some((c) => c.visibilityState === 'visible')
+      await self.registration.showNotification(title, {
+        body, tag, icon: './icon-192.png', badge: './icon-192.png', renotify: !open, silent: open, requireInteraction: true,
+        ...(!open && { vibrate: [800, 200, 800, 200, 800, 200, 800] }),
+      })
+      if (open) return
+      await new Promise((done) => setTimeout(done, 5000))
+    }
   }
   e.waitUntil(show())
 })
 self.addEventListener('notificationclick', (e) => {
+  const page = e.notification.tag.startsWith('new-') ? './#/kitchen' : './#/waiter'
   e.notification.close()
   const show = async () => {
     const [open] = await self.clients.matchAll({ type: 'window' })
-    return open ? open.focus() : self.clients.openWindow('./#/waiter')
+    return open ? open.focus() : self.clients.openWindow(page)
   }
   e.waitUntil(show())
 })

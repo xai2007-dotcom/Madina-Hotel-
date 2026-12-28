@@ -94,7 +94,7 @@ export async function handle(req: Request, env: Env): Promise<Response> {
       if (body.test)
         env.later(
           new Promise((done) => setTimeout(done, 8000)).then(() =>
-            notify([{ endpoint, p256dh, auth }], { title: 'Test: Table 7 is ready', body: 'Notifications work on this phone.', tag: 'test' }),
+            notify([{ endpoint, p256dh, auth }], { title: 'Test bell', body: 'Notifications work on this phone.', tag: 'test' }),
           ),
         )
       return reply({ ok: true })
@@ -117,15 +117,17 @@ export async function handle(req: Request, env: Env): Promise<Response> {
       const checked = action.type === 'staffSave' ? { ...action, staff: await withPin(state, action.staff) } : action
       const next = apply(state, as, checked, Date.now())
       if (next === state || (await rpc('hotel_commit', { p_rev: rev, p: changes(state, next, action.type) }))) {
-        const order = action.type === 'advance' && next.orders.find((o) => o.id === action.id && o.status === 2)
-        if (order)
+        const order = next !== state && 'id' in action && next.orders.find((o) => o.id === action.id)
+        const placed = action.type === 'place'
+        if (order && (placed || (action.type === 'advance' && order.status === 2)))
           env.later(
-            rpc('hotel_push_phones', { p_by: order.billId ? 'Owner' : (order.by ?? null) })
+            // A new order goes to every kitchen phone, a finished one back to whoever took it.
+            rpc('hotel_push_phones', placed ? { p_by: null, p_role: 'kitchen' } : { p_by: order.by ?? null })
               .then((phones) =>
                 notify(phones, {
-                  title: `${placeName(order)} is ready`,
+                  title: placed ? `New order: ${placeName(order)}` : `${placeName(order)} is ready`,
                   body: order.lines.map((l) => `${l.qty} × ${l.name}`).join(', ').slice(0, 300),
-                  tag: `ready-${order.id}`,
+                  tag: `${placed ? 'new' : 'ready'}-${order.id}`,
                 }),
               )
               .catch(console.error),
@@ -179,8 +181,7 @@ export function changes(a: State, b: State, type: Action['type']) {
     bills: bills.map(({ orders: _, ...x }) => x),
     billsCancelled: cancelled.map(({ id, cancelled }) => ({ id, cancelled })),
     bookings: diff(wipe ? [] : a.bookings, b.bookings).set,
-    // A counter order comes with its bill and also waits in the kitchen. Save it once.
-    orders: [...orders.set.filter((o) => !paid.has(o.id)), ...settled], ordersGone: orders.gone.filter((id) => !paid.has(id)),
+    orders: [...orders.set, ...settled], ordersGone: orders.gone.filter((id) => !paid.has(id)),
     calls: calls.set, callsGone: calls.gone,
     staff: staff.set, staffGone: staff.gone,
   }

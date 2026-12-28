@@ -51,8 +51,6 @@ export interface Order {
   by?: string
   status: Status
   placedAt: number
-  /** Set on a counter order: it is already paid, and only the kitchen still has to finish it. */
-  billId?: string
 }
 export interface Call {
   id: string
@@ -156,7 +154,7 @@ export type PayInput = Pick<Payment, 'id' | 'amount' | 'method'>
 export type Action =
   | { type: 'place'; id: string; table: number; cart: Cart; note: string; session: number; total: number; by?: string; online?: Online }
   /** Food sold at the counter to take away: ordered, paid and closed in one step. */
-  | { type: 'counter'; id: string; cart: Cart; note: string; method: PayMethod; discount: number; total: number; kitchen: boolean }
+  | { type: 'counter'; id: string; cart: Cart; note: string; method: PayMethod; discount: number; total: number }
   | { type: 'billCancel'; id: string; reason: string }
   /** qty follows the lines of the old bill's orders, one after the other. */
   | { type: 'billFix'; id: string; old: string; qty: number[]; method: PayMethod; discount: number; total: number; reason: string }

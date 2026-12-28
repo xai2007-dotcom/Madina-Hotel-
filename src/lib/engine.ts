@@ -76,10 +76,8 @@ export const cartLines = (menu: Dish[], cart: Cart): Line[] =>
 /** Where an order goes: a table, a rider, over the counter, or to a catering customer. */
 export const placeName = (o: Pick<Order, 'table' | 'online' | 'by'>) =>
   o.online ? `${o.online.app} ${o.online.ref}` : o.table ? `Table ${o.table}` : o.by === 'Catering' ? 'Catering' : 'Counter'
-/** Orders still to be paid. Counter orders in the kitchen are paid already. */
-export const unpaid = (orders: Order[]) => orders.filter((o) => !o.online && !o.billId)
-/** Counter orders the kitchen has not finished or handed over. */
-export const counterOrders = (orders: Order[]) => orders.filter((o) => o.billId && o.status < 3)
+/** Orders still to be paid. */
+export const unpaid = (orders: Order[]) => orders.filter((o) => !o.online)
 export const paidSoFar = (b: Pick<Booking, 'payments'>) => b.payments.reduce((n, p) => n + p.amount, 0)
 export const balanceOf = (b: Pick<Booking, 'payments' | 'amount'>) => b.amount - paidSoFar(b)
 export const MAX_BOOKED = 999
@@ -167,9 +165,8 @@ function checkReason(reason: string) {
 }
 const openBooking = (s: State, id: string) =>
   s.bookings.find((b) => b.id === id && b.status === 'open') ?? fail('This booking is already closed.')
-/** Marks a bill cancelled and takes its unfinished orders out of the kitchen. */
 const withoutBill = (s: State, bill: Bill, cancelled: Bill['cancelled']): State => ({
-  ...s, bills: s.bills.map((b) => (b.id === bill.id ? { ...b, cancelled } : b)), orders: s.orders.filter((o) => o.billId !== bill.id),
+  ...s, bills: s.bills.map((b) => (b.id === bill.id ? { ...b, cancelled } : b)),
 })
 /** One more order today, unless the plan's limit is reached. */
 function countOrder(s: State, role: Role, now: number) {
@@ -234,13 +231,10 @@ export function apply(s: State, role: Role, a: Action, now: number): State {
       const daily = countOrder(s, role, now)
       const order: Order = {
         id: a.id, no: s.nextOrder, table: 0, lines, note: a.note.trim(), source: 'Waiter', by: 'Counter',
-        status: a.kitchen ? 0 : 3, placedAt: now, ...(a.kitchen && { billId: a.id }),
+        status: 3, placedAt: now,
       }
       const bill: Bill = { id: a.id, no: s.nextBill, table: 0, orders: [order], ...totals, method: a.method, paidAt: now }
-      return {
-        ...s, bills: [...s.bills, bill], nextBill: s.nextBill + 1, nextOrder: s.nextOrder + 1, daily,
-        orders: a.kitchen ? [...s.orders, order] : s.orders,
-      }
+      return { ...s, bills: [...s.bills, bill], nextBill: s.nextBill + 1, nextOrder: s.nextOrder + 1, daily }
     }
     case 'billCancel': {
       const bill = s.bills.find((b) => b.id === a.id) ?? fail('That bill was not found.')
@@ -259,16 +253,13 @@ export function apply(s: State, role: Role, a: Action, now: number): State {
       const orders = old.orders
         .map((o) => ({ ...o, lines: o.lines.map((l) => ({ ...l, qty: a.qty[at++] })).filter((l) => l.qty) }))
         .filter((o) => o.lines.length)
-        .map(({ billId: _, ...o }, i): Order => ({ ...o, id: `${a.id}-${i}`, no: s.nextOrder + i, ...(o.status < 3 && { billId: a.id }) }))
+        .map((o, i): Order => ({ ...o, id: `${a.id}-${i}`, no: s.nextOrder + i }))
       if (!orders.length) fail('Nothing is left on the bill. Cancel it instead.')
       const totals = checkPayment(s, ordersTotal(orders), a)
       // The money came in when the first bill was paid, so the new one belongs to that day.
       const bill: Bill = { id: a.id, no: s.nextBill, table: old.table, orders, ...totals, method: a.method, paidAt: old.paidAt, replaces: old.no }
       const rest = withoutBill(s, old, { reason, at: now, by: bill.no })
-      return {
-        ...rest, bills: [...rest.bills, bill], nextBill: s.nextBill + 1, nextOrder: s.nextOrder + orders.length,
-        orders: [...rest.orders, ...orders.filter((o) => o.billId)],
-      }
+      return { ...rest, bills: [...rest.bills, bill], nextBill: s.nextBill + 1, nextOrder: s.nextOrder + orders.length }
     }
     case 'bookSave': {
       const old = s.bookings.find((b) => b.id === a.id)
@@ -351,11 +342,11 @@ export function apply(s: State, role: Role, a: Action, now: number): State {
       return { ...s, orders: s.orders.map((x) => (x.id === a.id ? { ...x, status } : x)) }
     }
     case 'cancel': {
-      if (order(a.id).billId) fail('This order is paid. Cancel its bill in History instead.')
       if (order(a.id).status !== 0) fail('The kitchen has started this order, so it cannot be cancelled.')
       return { ...s, orders: s.orders.filter((o) => o.id !== a.id) }
     }
     case 'settle': {
+      if (s.bills.some((b) => b.id === a.id)) return s
       const group = isTable(s, a.table) ? s.orders.filter((o) => o.table === a.table) : []
       if (!group.length) fail('This table has no open bill.')
       if (group.some((o) => o.status !== 3)) fail('Some orders are not served yet.')

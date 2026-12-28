@@ -47,9 +47,9 @@ Open this page in Chrome. It does not install from inside WhatsApp or Instagram.
 Tap the | Yeh dabao: | यह दबाएं:
 menu. | menu. | मेन्यू।
 This browser cannot send notifications. Use Chrome. | Is browser mein notification nahi aate. Chrome use karo. | इस ब्राउज़र में नोटिफिकेशन नहीं आते। Chrome इस्तेमाल करें।
-To get "order ready" on a locked phone, install the app from the home page first. | Lock phone par "order ready" ke liye pehle home page se app install karo. | लॉक फोन पर "ऑर्डर तैयार" के लिए पहले होम पेज से ऐप इंस्टॉल करें।
+To get the bell on a locked phone, install the app from the home page first. | Lock phone par ghanti ke liye pehle home page se app install karo. | लॉक फोन पर घंटी के लिए पहले होम पेज से ऐप इंस्टॉल करें।
 Notifications are blocked. Allow them for this site in the phone’s settings. | Notifications band hain. Phone ki settings mein is site ke liye allow karo. | नोटिफिकेशन बंद हैं। फोन की सेटिंग्स में इस साइट के लिए चालू करें।
-Get "order ready" even when the phone is locked. | Phone lock hone par bhi "order ready" ki khabar pao. | फोन लॉक होने पर भी "ऑर्डर तैयार" की खबर पाएं।
+Get the bell even when the phone is locked. | Phone lock hone par bhi ghanti pao. | फोन लॉक होने पर भी घंटी पाएं।
 Notifications are on for this phone. | Is phone par notifications on hain. | इस फोन पर नोटिफिकेशन चालू हैं।
 Wait… | Ruko… | रुकें…
 Turn on | On karo | चालू करें
@@ -126,9 +126,10 @@ Order #{} served. | Order #{1} de diya. | ऑर्डर #{1} परोस द�
 Table {} served. | Table {1} ko de diya. | टेबल {1} को परोस दिया।
 Discard the unsent items for table {}? | Table {1} ke bina bheje items hata dein? | टेबल {1} के बिना भेजे आइटम हटा दें?
 Order ready | Order ready hai | ऑर्डर तैयार है
+New order | Naya order | नया ऑर्डर
 Table {} is ready | Table {1} ka order ready hai | टेबल {1} का ऑर्डर तैयार है
 OK, stop the bell | OK, ghanti band karo | ठीक है, घंटी बंद करें
-Tap here to turn on the order ready bell | Order ready ki ghanti on karne ke liye yahan dabao | ऑर्डर तैयार की घंटी चालू करने के लिए यहां दबाएं
+Tap here to turn on the bell | Ghanti on karne ke liye yahan dabao | घंटी चालू करने के लिए यहां दबाएं
 Table requests | Table ki requests | टेबल के अनुरोध
 wants the bill | ko bill chahiye | को बिल चाहिए
 is calling a waiter | waiter ko bula raha hai | वेटर को बुला रहा है
@@ -138,9 +139,6 @@ First order | Pehla order | पहला ऑर्डर
 Added | Baad mein add hua | बाद में जुड़ा
 Customer, {*} | Customer, {1} | ग्राहक, {1}
 Kitchen orders | Kitchen orders | रसोई के ऑर्डर
-Sound | Awaaz | आवाज़
-Sound on | Awaaz on | आवाज़ चालू
-Sound off | Awaaz off | आवाज़ बंद
 New | Naye | नए
 Start preparing | Banana shuru karo | बनाना शुरू करें
 Mark ready | Ready ho gaya | तैयार हो गया
@@ -163,13 +161,6 @@ New sale | Nayi sale | नई बिक्री
 The bill is saved in History. | Bill History mein save hai. | बिल पुराने बिल में सेव है।
 Catering bookings | Catering bookings | केटरिंग बुकिंग
 Catering bookings ({}) | Catering bookings ({1}) | केटरिंग बुकिंग ({1})
-Send to the kitchen | Kitchen mein bhejo | रसोई में भेजें
-Turn off for food that is ready. | Khana pehle se ready ho to off karo. | खाना पहले से तैयार हो तो बंद करें।
-The order is in the kitchen. The bill is saved in History. | Order kitchen mein gaya. Bill History mein save hai. | ऑर्डर रसोई में गया। बिल पुराने बिल में सेव है।
-In the kitchen | Kitchen mein | रसोई में
-Handed over | De diya | दे दिया
-Order #{} handed over. | Order #{1} de diya. | ऑर्डर #{1} दे दिया।
-Counter is ready | Counter ka order ready hai | काउंटर का ऑर्डर तैयार है
 New booking | Nayi booking | नई बुकिंग
 No bookings yet. Take the order, the advance and the delivery date here. | Abhi koi booking nahi. Order, advance aur delivery date yahan likho. | अभी कोई बुकिंग नहीं। ऑर्डर, एडवांस और डिलीवरी की तारीख यहां लिखें।
 Late | Late | देर हो गई
@@ -266,7 +257,6 @@ The total cannot be less than what is already paid. | Total pehle mile paise se 
 Take the full balance first. | Pehle poora baaki paisa lo. | पहले पूरा बाकी पैसा लें।
 You cannot give back more than was paid. | Jitna mila usse zyada wapas nahi de sakte. | जितना मिला उससे ज़्यादा वापस नहीं दे सकते।
 Choose how the money was given back. | Paisa kaise wapas diya, woh chuno. | पैसा कैसे वापस दिया, चुनें।
-This order is paid. Cancel its bill in History instead. | Is order ka paisa mil chuka hai. History mein uska bill cancel karo. | इस ऑर्डर का भुगतान हो चुका है। पुराने बिल में उसका बिल रद्द करें।
 Enter the amount in rupees. | Amount rupaye mein daalo. | रकम रुपये में डालें।
 That is more than what is left to pay. | Yeh baaki paise se zyada hai. | यह बाकी रकम से ज़्यादा है।
 Write the reason, up to 100 characters. | Wajah likho, 100 akshar tak. | वजह लिखें, 100 अक्षर तक।
@@ -306,7 +296,7 @@ No open bills. They appear here when a table orders. | Koi khula bill nahi. Tabl
 {} orders still to be served. | {1} orders dene baaki hain. | {1} ऑर्डर परोसने बाकी हैं।
 Settle bill | Bill band karo | बिल बंद करें
 Settle table {} | Table {1} ka bill band karo | टेबल {1} का बिल बंद करें
-This bill is already closed. | Yeh bill band ho chuka hai. | यह बिल बंद हो चुका है।
+This bill is already closed. You can find it in History. | Yeh bill band ho chuka hai. History mein milega. | यह बिल बंद हो चुका है। पुराने बिल में मिलेगा।
 Discount | Discount | छूट
 Discount in | Discount kisme | छूट किसमें
 Subtotal | Subtotal | उप-योग
@@ -315,7 +305,11 @@ How did they pay? | Payment kaise kiya? | भुगतान कैसे कि
 {} to {*} | {1}, {2} ko | {1}, {2} को
 Add your UPI ID in Settings to show a payment QR here. | Yahan payment QR dikhane ke liye Settings mein UPI ID daalo. | यहां भुगतान QR दिखाने के लिए सेटिंग्स में UPI ID डालें।
 Check that the money has arrived first. The app only records it. | Pehle dekh lo paisa aa gaya hai. App sirf likh kar rakhta hai. | पहले देख लें कि पैसा आ गया है। ऐप सिर्फ लिखकर रखता है।
-Table {} settled. | Table {1} ka bill band ho gaya. | टेबल {1} का बिल बंद हो गया।
+Table {} settled | Table {1} ka bill band ho gaya | टेबल {1} का बिल बंद हो गया
+Print bill | Bill print karo | बिल प्रिंट करें
+To pay | Dena hai | देना है
+Getting the receipt… | Receipt aa rahi hai… | रसीद आ रही है…
+The receipt did not load. Print it from History. | Receipt load nahi hui. History se print karo. | रसीद लोड नहीं हुई। पुराने बिल से प्रिंट करें।
 Discount is more than the bill | Discount bill se zyada hai | छूट बिल से ज़्यादा है
 Record {} by {*} | {1} {2} se mila, likh lo | {1} {2} से मिला, दर्ज करें
 Choose how they paid | Payment ka tareeka chuno | भुगतान का तरीका चुनें

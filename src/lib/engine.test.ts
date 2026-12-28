@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { changes } from '../../supabase/functions/hotel/server'
-import { apply, balanceOf, cartLines, counterOrders, emptyState, mergeLines, ordersTotal, ordersToday, paidSoFar, unpaid } from './engine'
+import { apply, balanceOf, cartLines, emptyState, mergeLines, ordersTotal, ordersToday, paidSoFar } from './engine'
 import { dayOf } from './format'
 import { CATEGORIES, seedMenu } from './menu'
 import type { Action, Cart, Dish, PayInput, Role, State, Status } from './types'
@@ -38,6 +38,7 @@ describe('table 7 walkthrough from the blueprint', () => {
     expect(() => run(s, 'owner', settle(['a', 'b'], 280))).toThrow('not served')
     s = serve(serve(s, 'a'), 'b')
     s = run(s, 'owner', settle(['a', 'b'], 280))
+    expect(run(s, 'owner', settle(['a', 'b'], 280))).toBe(s) // Sent again after a lost answer
     expect(s.orders).toEqual([])
     expect(s.bills[0]).toMatchObject({ no: 1, amount: 280, method: 'UPI', table: 7 })
   })
@@ -298,7 +299,7 @@ describe('Swiggy and Zomato orders', () => {
 })
 
 describe('counter sales', () => {
-  const sale = (extra = {}): Action => ({ type: 'counter', id: 'c1', cart: { '1h': 2, 2: 1 }, note: 'Rahul', method: 'Cash', discount: 35, total: 500, kitchen: false, ...extra })
+  const sale = (extra = {}): Action => ({ type: 'counter', id: 'c1', cart: { '1h': 2, 2: 1 }, note: 'Rahul', method: 'Cash', discount: 35, total: 500, ...extra })
   it('are ordered, paid and closed in one step', () => {
     const s = run(fresh(), 'owner', sale())
     expect(s.orders).toEqual([])
@@ -307,35 +308,17 @@ describe('counter sales', () => {
     expect([s.nextBill, s.nextOrder, ordersToday(s, NOW)]).toEqual([2, 102, 1])
     expect(run(s, 'owner', sale())).toBe(s)
   })
+  it('never reach the kitchen, even from an app that still asks for it', () => {
+    const s = run(fresh(), 'owner', sale({ kitchen: true }))
+    expect(s.orders).toEqual([])
+    expect(changes(fresh(), s, 'counter').orders).toMatchObject([{ id: 'c1', status: 3, billId: 'c1' }])
+  })
   it('refuse a wrong total, a sold-out dish, an unknown payment and other roles', () => {
     expect(() => run(fresh(), 'owner', sale({ total: 499 }))).toThrow('The bill changed')
     expect(() => run(fresh(), 'owner', sale({ method: 'Swiggy' }))).toThrow('how they paid')
     expect(() => run(fresh(), 'owner', sale({ cart: {} }))).toThrow('empty')
     expect(() => run(run(fresh(), 'owner', { type: 'soldOut', dishId: 2, value: true }), 'owner', sale())).toThrow('sold out')
     for (const role of ['guest', 'waiter', 'kitchen'] as Role[]) expect(() => run(fresh(), role, sale())).toThrow('cannot do that')
-  })
-})
-
-describe('counter orders in the kitchen', () => {
-  const sale: Action = { type: 'counter', id: 'c1', cart: { 2: 1 }, note: '', method: 'Cash', discount: 0, total: 35, kitchen: true }
-  it('are paid at once and stay open until handed over', () => {
-    let s = run(fresh(), 'owner', sale)
-    expect(s.bills).toHaveLength(1)
-    expect(counterOrders(s.orders)).toMatchObject([{ id: 'c1', status: 0, billId: 'c1' }])
-    expect(unpaid(s.orders)).toEqual([])
-    expect(() => run(s, 'waiter', { type: 'cancel', id: 'c1' })).toThrow('is paid')
-    s = serve(s, 'c1')
-    expect(counterOrders(s.orders)).toEqual([])
-    expect(changes(run(fresh(), 'owner', sale), s, 'advance').orders).toMatchObject([{ id: 'c1', status: 3, billId: 'c1' }])
-  })
-  it('are saved once, and leave the kitchen when the bill is cancelled', () => {
-    const s = run(fresh(), 'owner', sale)
-    expect(changes(fresh(), s, 'counter').orders).toHaveLength(1)
-    const c = run(s, 'owner', { type: 'billCancel', id: 'c1', reason: ' Wrong order ' })
-    expect(c.orders).toEqual([])
-    expect(c.bills[0].cancelled).toEqual({ reason: 'Wrong order', at: NOW })
-    expect(changes(s, c, 'billCancel')).toMatchObject({ billsCancelled: [{ id: 'c1' }], bills: [], orders: [] })
-    expect(run(c, 'owner', { type: 'billCancel', id: 'c1', reason: 'x' })).toBe(c)
   })
 })
 

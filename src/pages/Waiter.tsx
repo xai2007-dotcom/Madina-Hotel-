@@ -11,7 +11,7 @@ import { Calls, OnlineOrder, Sheet, TableBill, useAct } from '../ui/common'
 import { StaffBar } from '../ui/Gate'
 import { MenuList } from '../ui/MenuList'
 import { LockedPhone } from '../ui/LockedPhone'
-import { ReadyAlert } from '../ui/ReadyAlert'
+import { OrderAlert } from '../ui/OrderAlert'
 
 export function Waiter() {
   const hotel = useHotel()
@@ -21,7 +21,7 @@ export function Waiter() {
     <>
       <StaffBar section="waiter" />
       <main className="wrap">
-        <ReadyAlert />
+        <OrderAlert role="waiter" />
         <Calls role="waiter" />
         {app ? (
           <OnlineView app={app} onBack={() => { setApp(undefined); scrollTo(0, 0) }} />

@@ -4,12 +4,13 @@ import { brand } from '../brand'
 import { balanceOf, linesTotal, mergeLines, ONLINE_APPS, ordersTotal, PAY, sessionOf, tableList, unpaid } from '../lib/engine'
 import { dayLabel, dueTime, money, plural } from '../lib/format'
 import { ask, dates, dishText } from '../lib/lang'
+import { tableSlip } from '../lib/slip'
 import { useHotel, useReport } from '../lib/store'
+import type { PayMethod } from '../lib/types'
 import { useDraft } from '../ui/CartPanel'
 import { Calls, OnlineOrder, Sheet, TableBill, useAct } from '../ui/common'
 import { StaffBar } from '../ui/Gate'
-import { Payment } from '../ui/Payment'
-import { ReadyAlert } from '../ui/ReadyAlert'
+import { Paid, Payment } from '../ui/Payment'
 import type { BookingForm } from './Bookings'
 import { Counter } from './Counter'
 import { History } from './History'
@@ -38,7 +39,6 @@ export function Owner() {
           ))}
         </div>
       </nav>
-      <ReadyAlert counter />
       <main className="wrap" key={tab}>
         <Calls role="owner" />
         {tab === 'Overview' && <Overview />}
@@ -232,13 +232,17 @@ function Settle({ table, onClose }: { table: number; onClose: () => void }) {
   const hotel = useHotel()
   const { act, busy } = useAct('owner')
   const [session] = useState(() => sessionOf(hotel, table))
+  // Kept for this table, so trying again after a lost connection cannot take the money twice.
+  const [id] = useState(() => crypto.randomUUID())
+  const [paid, setPaid] = useState<{ amount: number; method: PayMethod }>()
   const group = hotel.orders.filter((o) => o.table === table)
   const lines = mergeLines(group)
   const gone = !group.length || session !== sessionOf(hotel, table)
+  if (paid) return <Paid title={`Table ${table} settled`} id={id} {...paid} done="Done" onClose={onClose} />
   return (
     <Sheet title={`Settle table ${table}`} onClose={onClose}>
       {gone ? (
-        <p className="empty">This bill is already closed.</p>
+        <p className="empty">{busy ? 'Wait…' : 'This bill is already closed. You can find it in History.'}</p>
       ) : (
         <>
           <ul className="lines">
@@ -250,9 +254,10 @@ function Settle({ table, onClose }: { table: number; onClose: () => void }) {
             subtotal={linesTotal(lines)}
             about={`Table ${table}`}
             busy={busy}
+            slip={(totals) => tableSlip(table, lines, totals, hotel.settings, hotel.demo)}
             onPaid={async (method, discount, total) => {
               const orderIds = group.map((o) => o.id)
-              if (await act({ type: 'settle', id: crypto.randomUUID(), table, orderIds, method, discount, total }, `Table ${table} settled.`)) onClose()
+              if (await act({ type: 'settle', id, table, orderIds, method, discount, total })) setPaid({ amount: total, method })
             }}
           />
         </>
