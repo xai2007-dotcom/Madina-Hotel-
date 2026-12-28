@@ -6,14 +6,17 @@ import android.os.Handler;
 import android.os.Looper;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityWindowInfo;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /** Reads the texts of a partner app while it is open. It never presses anything. */
 public class Screen extends AccessibilityService {
   private final Handler later = new Handler(Looper.getMainLooper());
   private boolean waiting;
-  private int last;
+  private final Map<String, Integer> last = new HashMap<>();
 
   // A countdown changes the screen every second, so look at a steady pace instead of waiting for calm.
   @Override public void onAccessibilityEvent(AccessibilityEvent event) {
@@ -24,16 +27,20 @@ public class Screen extends AccessibilityService {
 
   private void look() {
     waiting = false;
-    AccessibilityNodeInfo root = getRootInActiveWindow();
+    // Not only the active window: the partner app may be half of a split screen or lie under a pop-up.
+    for (AccessibilityWindowInfo w : getWindows()) read(w.getRoot());
+  }
+
+  private void read(AccessibilityNodeInfo root) {
     if (root == null || root.getPackageName() == null) return;
     String app = Store.appOf(root.getPackageName().toString());
-    if (app == null) return;
+    if (app == null) return; // any other app: nothing of it is looked at
     List<Piece> pieces = new ArrayList<>();
     collect(root, pieces, 0, new int[] {2500});
     int now = 0;
     for (Piece p : pieces) now = now * 31 + p.text.hashCode();
-    if (now == last) return;
-    last = now;
+    Integer before = last.put(app, now);
+    if (before != null && before == now) return;
     Store.of(this).add(app, "screen", pieces);
   }
 

@@ -125,10 +125,10 @@ final class Store {
   }
 
   private String version(String pkg) {
-    try { return context.getPackageManager().getPackageInfo(pkg, 0).versionName; } catch (PackageManager.NameNotFoundException e) { return "nahi hai"; }
+    try { return "version " + context.getPackageManager().getPackageInfo(pkg, 0).versionName; } catch (PackageManager.NameNotFoundException e) { return null; }
   }
 
-  boolean installed(String pkg) { return !version(pkg).equals("nahi hai"); }
+  boolean installed(String pkg) { return version(pkg) != null; }
 
   static String dishes(Order o) {
     StringBuilder s = new StringBuilder();
