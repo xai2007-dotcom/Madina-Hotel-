@@ -1,8 +1,48 @@
 # Restaurant app blueprint
 
-Is app se kisi bhi dusre restaurant ka app banane ka tareeka.
+Pehla hissa batata hai ki app kya karta hai. Doosra hissa: isi se kisi dusre restaurant ka app kaise banega.
 
-## Aapko bas yeh karna hai
+## 1. App ek nazar mein
+
+**Kaun kya karta hai**
+
+| Screen | Kaun kholta hai | Kaam |
+|---|---|---|
+| Owner | Email aur password | Kamai, counter sale, catering, bills, history, settings. Waiter aur Kitchen bhi khol sakta hai |
+| Waiter | Naam aur PIN | Table ka order lena, ready order par ghanti, serve karna |
+| Kitchen | Naam aur PIN | New → Preparing → Ready |
+| Menu | Koi bhi | Sirf menu dekhna |
+| Table QR | Customer | Apne phone se order. Owner on kare tabhi chalta hai |
+
+**Table ka order**
+
+```text
+Waiter order leta hai → Kitchen banata hai → Ready: waiter ke phone par ghanti → Serve
+→ usi table ke naye order usi bill mein → Owner paisa leta hai → Print → History
+```
+
+**Takeaway:** Owner → Counter → dish chuno → paisa lo → order kitchen mein → ready par owner ko ghanti → de diya.
+
+**Catering:** Owner → Counter → Catering bookings → naam, date, advance → beech mein part payment → delivery par baaki paisa
+→ bill.
+
+**Bill mein galti:** Owner → History → bill → Correct bill ya Cancel bill, wajah ke saath. Purana bill history mein dikhta
+rehta hai.
+
+**Settings mein:** menu aur rate, ek saath sab rate badalna, sold out, staff aur PIN, tables, tax, UPI, Table QR, backup.
+
+**App kis par chalta hai**
+
+| Cheez | Kahan |
+|---|---|
+| App (website, phone par install hoti hai) | GitHub Pages |
+| Data, login, server ke rules | Supabase |
+| Bill print | Android phone + RawBT app + 80 mm printer |
+
+**Abhi nahi hai:** Swiggy/Zomato se automatic order, roz ka automatic backup, bina internet order lena, kitchen slip print,
+CGST/SGST alag dikhana, din ka cash hisaab aur kharcha.
+
+## 2. Dusre restaurant ke liye: aapko bas yeh karna hai
 
 1. Naya khali GitHub repo banao, aur Claude Code mein is repo ke saath woh bhi jodo.
 2. Naya khali Supabase project banao (region: Mumbai) aur connector mein jodo.
@@ -109,15 +149,18 @@ Extra features to offer. Pick three that suit the place:
 
 | Feature | Good for | Needs |
 |---|---|---|
-| Parcel and takeaway orders with a token number | Biryani, fast food | Order type and token next to table |
 | Other sizes, add-ons | Mughlai, pizza, cafe | Dish options in menu, order lines and price check |
-| Split bill, part cash and part UPI | Family places, bars | Several payments per bill |
+| Split a table's bill, part cash and part UPI | Family places, bars | Several payments per bill, as catering bills already have |
 | Move or join tables | Large groups | New rule in `engine.ts` |
 | Regular customers with phone number and points | Cafes | Customer table, consent, privacy note |
 | Stock count that marks a dish sold out | Seafood, daily specials | Count on dish, reduced when ordering |
 | Happy hour or lunch prices by time | Cafes, bars | Price rule checked on the server |
-| Marathi, Hindi and English screens | Everyone | Text file per language |
+| Marathi or another language | Everyone | One more column in `words.ts` and `DISH_WORDS` |
 | Table booking | Fine dining | Booking table and owner screen |
+| Daily automatic backup | Everyone | Scheduled job and a place to keep the file |
+| Kitchen slip on a printer | Large kitchens | Second slip in `src/lib/slip.ts` |
+| CGST and SGST on the bill | GST registered places | Split in `engine.ts` totals and on the slip |
+| Day closing with cash count | Everyone | Closing table and report |
 | Expense entry and daily profit | Small owners | Expense table and report |
 | Daily summary to the owner | Busy owners | Scheduled job, message service |
 
@@ -128,9 +171,16 @@ A check that is only on the phone does not count.
 
 Before anything reaches the project, tell the user in plain words what will be created and wait for an OK.
 
-1. Apply `supabase/migrations/*_hotel.sql` and `*_push.sql` from Madina Hotel, plus changes for new features.
+1. Apply these from Madina Hotel's `supabase/migrations/`, in this order, then any changes for new features:
+   1. `*_hotel.sql`
+   2. `*_push.sql`
+   3. `*_half_full_menu.sql`, only the part above `delete from private.dishes`. The rest is Madina's own menu.
+   4. `*_online_orders.sql`
+   5. `*_corrections_catering.sql`
+
+   Skip `connection_test`, `hotel_menu` and `remove_dish_photos`.
 2. Apply the menu: `npm run -s seed` prints the SQL from `brand.ts` and `menu.ts`.
-3. Save both as migration files, named with the versions the project gives them.
+3. Save them as migration files, named with the versions the project gives them.
 4. Deploy the `hotel` function with `verify_jwt` off. It checks people itself. It imports from `src/`, so deploy it again
    after any change to `engine.ts`, or the phone and the server will follow different rules.
 5. In `src/lib/store.ts` set `forceFunctionRegion` to the project's region. A function far from its database is slow.
@@ -145,6 +195,9 @@ publishable key.
 - `npm test` and `npm run build`.
 - Three separate browser windows as owner, waiter and kitchen: log in, order, cook, ring, serve, **order again on the same
   table, settle one bill**, find it in history, print.
+- A counter sale through the kitchen, a corrected and a cancelled bill, and a catering booking with an advance, a part
+  payment, delivery, and one cancelled with money given back. The day's total must match each time.
+- Every screen in English, Hinglish and Hindi.
 - Wrong price, wrong PIN five times, 20 orders at once, a guest trying owner actions. All must be refused or handled.
 - Widths 320, 390 and 1280. No sideways scrolling.
 - The same waiter to kitchen order on the real project with temporary staff. Remove them afterwards.
@@ -157,6 +210,7 @@ publishable key.
    Without this nobody can log in, so do it before handing over.
 3. The owner adds waiters and kitchen staff in Settings.
 4. Open the live address and check every screen.
+5. On the Android phone at the counter: install RawBT, add the 80 mm printer there, and print one real receipt.
 
 ### 10. Tell the user
 

@@ -1,12 +1,12 @@
 # Madina Hotel
 
-Table ordering for Madina Hotel, Vasai West: 12 tables, 42 dishes, four screens in one app.
+Table ordering for Madina Hotel, Vasai West: 12 tables, 204 dishes on the menu card, all screens in one app.
 
 | Screen | Address | Who | What it does |
 |---|---|---|---|
 | Waiter | `#/waiter` | Name and PIN | Table status, take orders, mark served, cancel new orders |
 | Kitchen | `#/kitchen` | Name and PIN | New, Preparing and Ready columns, sound alert |
-| Owner | `#/owner` | Email and password | Sales, bills, history and all settings. Can also open Waiter and Kitchen |
+| Owner | `#/owner` | Email and password | Sales, counter sales, catering bookings, bills, history and all settings. Can also open Waiter and Kitchen |
 | Menu | `#/menu` | Anyone | Read-only menu |
 | Table | `#/table/7` | Anyone | Phone ordering, only while Table QR is on in Settings |
 
