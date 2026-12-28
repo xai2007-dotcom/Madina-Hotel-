@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- packageNames: Android itself hides every other app from this service. -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+  android:packageNames="in.swiggy.partnerapp,com.application.services.partner"
+  android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged|typeViewScrolled"
+  android:accessibilityFeedbackType="feedbackGeneric"
+  android:accessibilityFlags="flagDefault|flagIncludeNotImportantViews|flagReportViewIds"
+  android:canRetrieveWindowContent="true"
+  android:notificationTimeout="300"
+  android:description="@string/screen_about"
+  android:settingsActivity="com.madinahotel.reader.MainActivity" />
