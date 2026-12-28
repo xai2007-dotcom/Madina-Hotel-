@@ -259,10 +259,10 @@ describe('half and full plates', () => {
   })
 })
 
-it('has the whole printed card', () => {
+it('has the whole printed card and the drinks', () => {
   const menu = seedMenu()
   const count = (c: string) => menu.filter((d) => d.category === c).length
-  expect(CATEGORIES.map(count)).toEqual([17, 11, 15, 19, 4, 20, 8, 4, 4, 6, 11, 10, 9, 8, 12, 8, 9, 10, 7, 3, 4, 5])
+  expect(CATEGORIES.map(count)).toEqual([17, 11, 15, 19, 4, 20, 8, 4, 4, 6, 11, 10, 9, 11, 8, 12, 8, 9, 10, 7, 3, 4, 5])
   expect(new Set(menu.map((d) => d.name.toLowerCase())).size).toBe(menu.length)
   expect(menu.every((d) => d.name.length <= 60 && d.price > (d.half ?? 0))).toBe(true)
   expect(menu.filter((d) => /^(Leg|Anda|Butter C|Paneer T)/.test(d.name)).map((d) => d.veg && d.name).filter(Boolean)).toEqual([

@@ -519,7 +519,9 @@ There are real orders here. Demo data only loads into an empty app. | Yahan asli
 `
 
 /** Words in dish and section names, for writing them in Hindi. A word that is not here stays as it is. */
-export const DISH_WORDS = `Chicken चिकन Masala मसाला Fry फ्राई Angaare अंगारे Angara अंगारा Daal दाल Dal दाल Gosht गोश्त Kadhai कड़ाही Handi हांडी
+export const DISH_WORDS = `Cold कोल्ड Drinks ड्रिंक्स Drink ड्रिंक Campa कैंपा Energy एनर्जी Zeera ज़ीरा Appy एप्पी Fizz फिज़ Mango मैंगो Water पानी
+Bottle बोतल ml मिली litre लीटर
+Chicken चिकन Masala मसाला Fry फ्राई Angaare अंगारे Angara अंगारा Daal दाल Dal दाल Gosht गोश्त Kadhai कड़ाही Handi हांडी
 Mughlai मुगलई Moghlai मुगलई Rasheeda रशीदा Rashida रशीदा Kolhapuri कोल्हापुरी Afghani अफगानी Nawabi नवाबी Korma कोरमा Kurma कोरमा Dabba डब्बा
 Tawa तवा Pyaza प्याज़ा Raajma राजमा Rajma राजमा Masoor मसूर Palak पालक Keema कीमा Ghotala घोटाला Butter बटर Tikka टिक्का Lazeez लज़ीज़
 Mumtaz मुमताज़ Bhuna भुना Bhunna भुना Lahori लाहौरी Hyderabadi हैदराबादी Chatpata चटपटा Baalti बाल्टी Madina मदीना Special स्पेशल

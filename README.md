@@ -1,6 +1,6 @@
 # Madina Hotel
 
-Table ordering for Madina Hotel, Vasai West: 12 tables, 204 dishes on the menu card, all screens in one app.
+Table ordering for Madina Hotel, Vasai West: 12 tables, 215 items on the menu card, all screens in one app.
 
 | Screen | Address | Who | What it does |
 |---|---|---|---|

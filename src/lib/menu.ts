@@ -152,7 +152,19 @@ Butter Tandoori Paratha 30
 Tandoori Naan 35
 Butter Tandoori Naan 40
 Laccha Paratha 25
-Butter Laccha Paratha 30`
+Butter Laccha Paratha 30
+# Cold Drinks
+Campa (150 ml) 10
+Campa (500 ml) 20
+Campa (1 litre) 40
+Campa (2.25 litre) 90
+Campa Energy (180 ml) 30
+Lahori Zeera (160 ml) 10
+Lahori Zeera (300 ml) 20
+Appy Fizz (250 ml) 20
+Mango Drink (250 ml) 20
+Water Bottle (500 ml) 10
+Water Bottle (1 litre) 20`
 
 // After the | is what one price buys. It becomes part of the name.
 const CATERING = `# Mutton Rice | 1 kg
