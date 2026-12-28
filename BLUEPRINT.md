@@ -178,7 +178,7 @@ Before anything reaches the project, tell the user in plain words what will be c
    4. `*_online_orders.sql`
    5. `*_corrections_catering.sql`
 
-   Skip `connection_test`, `hotel_menu` and `remove_dish_photos`.
+   Skip `connection_test`, `hotel_menu`, `remove_dish_photos` and `cold_drinks`.
 2. Apply the menu: `npm run -s seed` prints the SQL from `brand.ts` and `menu.ts`.
 3. Save them as migration files, named with the versions the project gives them.
 4. Deploy the `hotel` function with `verify_jwt` off. It checks people itself. It imports from `src/`, so deploy it again
