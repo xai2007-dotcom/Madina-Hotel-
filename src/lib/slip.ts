@@ -1,7 +1,7 @@
-import { balanceOf, mergeLines, PAY, placeName } from './engine'
+import { balanceOf, isCounter, mergeLines, PAY, placeName } from './engine'
 import { dateTime, dueTime, money } from './format'
 import { dishText, t } from './lang'
-import type { Bill, Booking, Line, Payment, Settings } from './types'
+import type { Bill, Booking, Line, Order, Payment, Settings } from './types'
 
 /** One printed line, already in the chosen language. The printer and the print window both draw these. */
 export type SlipRow =
@@ -28,6 +28,8 @@ const sums = (b: Omit<Totals, 'amount'>): SlipRow[] => [
   ...(b.discount ? [pair('Discount', -b.discount)] : []),
   ...(b.tax ? [pair('Tax', b.tax)] : []),
 ]
+/** Names a bill that is still open. */
+export const billTitle = (o: Order) => (isCounter(o) ? `Counter #${o.no} bill` : `Table ${o.table} bill`)
 const who = (b: Pick<Booking, 'name' | 'phone' | 'due'>): SlipRow[] => [
   own([b.name, b.phone].filter(Boolean).join(', ')),
   center(`Delivery: ${dueTime(b.due)}`, 'small'),
@@ -53,14 +55,14 @@ export function billSlip(b: Bill, s: Settings, demo: boolean): SlipRow[] {
   ]
 }
 
-/** What a table is handed before it pays. It has no number yet: that comes with the money. */
-export function tableSlip(table: number, lines: Line[], b: Totals, s: Settings, demo: boolean): SlipRow[] {
+/** What a guest is handed before they pay. It has no bill number yet: that comes with the money. */
+export function openSlip(orders: Order[], b: Totals, s: Settings, demo: boolean): SlipRow[] {
   return [
     ...head(s),
-    center(`Table ${table} bill`, 'big'),
+    center(billTitle(orders[0]), 'big'),
     center(dateTime(Date.now())),
     rule,
-    ...dishes(lines),
+    ...dishes(mergeLines(orders)),
     rule,
     ...sums(b),
     pair('To pay', b.amount, true),

@@ -153,7 +153,7 @@ export type PayInput = Pick<Payment, 'id' | 'amount' | 'method'>
 
 export type Action =
   | { type: 'place'; id: string; table: number; cart: Cart; note: string; session: number; total: number; by?: string; online?: Online }
-  /** Food sold at the counter to take away: ordered, paid and closed in one step. */
+  /** Sold at the counter with nothing to cook, such as a cold drink: ordered, paid and closed in one step. */
   | { type: 'counter'; id: string; cart: Cart; note: string; method: PayMethod; discount: number; total: number }
   | { type: 'billCancel'; id: string; reason: string }
   /** qty follows the lines of the old bill's orders, one after the other. */

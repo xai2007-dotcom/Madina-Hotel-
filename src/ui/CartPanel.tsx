@@ -14,8 +14,8 @@ export interface Draft {
   session: number
 }
 
-/** Cart state for one table. The order id is kept until the cart changes, so a retry cannot order twice. */
-export function useDraft(table: number, role: 'guest' | 'waiter') {
+/** Cart state for one table, or for the counter with table 0. The order id is kept until the cart changes, so a retry cannot order twice. */
+export function useDraft(table: number, role: 'guest' | 'waiter' | 'owner') {
   const hotel = useHotel()
   const session = sessionOf(hotel, table)
   const [draft, setDraft] = useState<Draft>({ cart: {}, note: '', session })
@@ -51,7 +51,7 @@ export function useDraft(table: number, role: 'guest' | 'waiter') {
       id.current ||= crypto.randomUUID()
       const ok = await act(
         { type: 'place', id: id.current, table, total, ...draft, cart, online },
-        online ? `${online.app} order sent to the kitchen.` : `Order sent to the kitchen for table ${table}.`,
+        online ? `${online.app} order sent to the kitchen.` : !table ? 'Order sent to the kitchen. The bill waits in Bills.' : `Order sent to the kitchen for table ${table}.`,
       )
       if (ok) clear()
       return ok
@@ -59,10 +59,11 @@ export function useDraft(table: number, role: 'guest' | 'waiter') {
   }
 }
 
-export function CartPanel({ d, already = 0, label, online, missing, children, onSent }: {
+export function CartPanel({ d, already = 0, label, noteLabel = 'Note for the kitchen', online, missing, children, onSent }: {
   d: ReturnType<typeof useDraft>
   already?: number
   label: string
+  noteLabel?: string
   online?: Online
   /** What still has to be filled in before sending. */
   missing?: string
@@ -86,7 +87,7 @@ export function CartPanel({ d, already = 0, label, online, missing, children, on
         ))}
       </ul>
       <label className="field">
-        Note for the kitchen
+        {noteLabel}
         <textarea rows={2} maxLength={MAX_NOTE} placeholder="Less spicy, extra onion" value={d.draft.note} onChange={(e) => d.setNote(e.target.value)} />
       </label>
       {children}

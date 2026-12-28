@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { cartKey, placeName } from '../lib/engine'
+import { cartKey, isCounter, placeName } from '../lib/engine'
 import { clock, dayOf, dueTime } from '../lib/format'
 import { dishText } from '../lib/lang'
 import { useHotel } from '../lib/store'
@@ -108,7 +108,7 @@ function Card({ order: o, button, now }: { order: Order; button: string; now: nu
       </ul>
       {o.note && <p className="note" translate="no">{o.note}</p>}
       <button className="primary" disabled={busy} onClick={() => act({ type: 'advance', id: o.id, from: o.status })}>
-        {o.online && o.status === 2 ? 'Given to rider' : button}
+        {o.status !== 2 ? button : o.online ? 'Given to rider' : isCounter(o) ? 'Handed over' : button}
       </button>
     </article>
   )

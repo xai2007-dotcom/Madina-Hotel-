@@ -27,7 +27,7 @@ const ALLOWED: Record<Role, Action['type'][]> = {
   waiter: ['place', 'resolveCall', 'advance', 'cancel'],
   kitchen: ['advance', 'resolveCall'],
   owner: [
-    'counter', 'billCancel', 'billFix', 'bookSave', 'bookPay', 'bookDone', 'bookCancel', 'resolveCall', 'cancel', 'settle', 'soldOut', 'dishAdd', 'dishEdit', 'dishRemove', 'bulkPrice', 'undoPrices',
+    'place', 'counter', 'billCancel', 'billFix', 'bookSave', 'bookPay', 'bookDone', 'bookCancel', 'resolveCall', 'cancel', 'settle', 'soldOut', 'dishAdd', 'dishEdit', 'dishRemove', 'bulkPrice', 'undoPrices',
     'settings', 'staffSave', 'staffRemove', 'planRequest', 'reset', 'sample',
   ],
 }
@@ -76,8 +76,16 @@ export const cartLines = (menu: Dish[], cart: Cart): Line[] =>
 /** Where an order goes: a table, a rider, over the counter, or to a catering customer. */
 export const placeName = (o: Pick<Order, 'table' | 'online' | 'by'>) =>
   o.online ? `${o.online.app} ${o.online.ref}` : o.table ? `Table ${o.table}` : o.by === 'Catering' ? 'Catering' : 'Counter'
+/** Taken at the counter to carry away. Unlike a table, each of these has its own bill. */
+export const isCounter = (o: Pick<Order, 'table' | 'online'>) => !o.table && !o.online
 /** Orders still to be paid. */
 export const unpaid = (orders: Order[]) => orders.filter((o) => !o.online)
+/** What is still to be paid, one group for each bill: a whole table, or a single counter order. */
+export function openBills(orders: Order[]): Order[][] {
+  const out = new Map<string | number, Order[]>()
+  for (const o of unpaid(orders)) out.set(o.table || o.id, [...(out.get(o.table || o.id) ?? []), o])
+  return [...out.values()].sort(([a], [b]) => (a.table || 1e6) - (b.table || 1e6) || a.no - b.no)
+}
 export const paidSoFar = (b: Pick<Booking, 'payments'>) => b.payments.reduce((n, p) => n + p.amount, 0)
 export const balanceOf = (b: Pick<Booking, 'payments' | 'amount'>) => b.amount - paidSoFar(b)
 export const MAX_BOOKED = 999
@@ -198,7 +206,9 @@ export function apply(s: State, role: Role, a: Action, now: number): State {
   switch (a.type) {
     case 'place': {
       const online = a.online && checkOnline(role, a.online)
-      if (online ? a.table !== 0 : !isTable(s, a.table)) fail('Unknown table. Please ask a waiter.')
+      // As the owner it is a counter order. For a table the owner uses the waiter section.
+      const counter = role === 'owner'
+      if (online || counter ? a.table !== 0 : !isTable(s, a.table)) fail('Unknown table. Please ask a waiter.')
       if (role === 'guest' && !s.settings.qrOrdering) fail('Phone ordering is off. Please order with a waiter.')
       // A retry of an order that already went through is a success, not a second order.
       if (s.orders.some((o) => o.id === a.id) || s.bills.some((b) => b.orders.some((o) => o.id === a.id))) return s
@@ -206,7 +216,7 @@ export function apply(s: State, role: Role, a: Action, now: number): State {
       if (online && s.orders.some((o) => o.online?.app === online.app && o.online.ref === online.ref)) fail(`${online.app} order ${online.ref} is already added.`)
       const lines = checkCart(s, role, a.cart, a.note)
       if (linesTotal(lines) !== a.total) fail('A price just changed. Check the new total and send again.')
-      if (!online && s.orders.filter((o) => o.table === a.table).length >= MAX_OPEN_ORDERS)
+      if (a.table && s.orders.filter((o) => o.table === a.table).length >= MAX_OPEN_ORDERS)
         fail('This table has too many open orders. Please ask the counter.')
       const daily = countOrder(s, role, now)
       const placed: Order = {
@@ -216,8 +226,8 @@ export function apply(s: State, role: Role, a: Action, now: number): State {
         ...(online && { online }),
         lines,
         note: a.note.trim(),
-        source: role === 'waiter' ? 'Waiter' : 'Customer',
-        ...(role === 'waiter' && a.by ? { by: a.by } : {}),
+        source: role === 'guest' ? 'Customer' : 'Waiter',
+        ...(counter ? { by: 'Counter' } : role === 'waiter' && a.by ? { by: a.by } : {}),
         status: 0,
         placedAt: now,
       }
@@ -347,16 +357,19 @@ export function apply(s: State, role: Role, a: Action, now: number): State {
     }
     case 'settle': {
       if (s.bills.some((b) => b.id === a.id)) return s
-      const group = isTable(s, a.table) ? s.orders.filter((o) => o.table === a.table) : []
-      if (!group.length) fail('This table has no open bill.')
-      if (group.some((o) => o.status !== 3)) fail('Some orders are not served yet.')
+      const counter = a.table === 0
+      const group = counter ? s.orders.filter((o) => isCounter(o) && o.id === a.orderIds[0]) : isTable(s, a.table) ? s.orders.filter((o) => o.table === a.table) : []
+      if (!group.length) fail(counter ? 'This order has no open bill.' : 'This table has no open bill.')
+      // At the counter the food is handed over against the money, so ready is enough.
+      if (counter && group[0].status < 2) fail('The kitchen has not marked this ready yet.')
+      if (!counter && group.some((o) => o.status !== 3)) fail('Some orders are not served yet.')
       if (group.map((o) => o.id).join() !== a.orderIds.join()) fail('The bill changed. Check the new total first.')
       const totals = checkPayment(s, ordersTotal(group), a)
       const bill = {
         id: a.id,
         no: s.nextBill,
         table: a.table,
-        orders: group,
+        orders: group.map((o): Order => ({ ...o, status: 3 })),
         ...totals,
         method: a.method,
         paidAt: now,
@@ -365,9 +378,9 @@ export function apply(s: State, role: Role, a: Action, now: number): State {
         ...s,
         bills: [...s.bills, bill],
         nextBill: s.nextBill + 1,
-        orders: s.orders.filter((o) => o.table !== a.table),
+        orders: s.orders.filter((o) => !group.includes(o)),
         calls: s.calls.filter((c) => c.table !== a.table),
-        sessions: { ...s.sessions, [a.table]: sessionOf(s, a.table) + 1 },
+        sessions: counter ? s.sessions : { ...s.sessions, [a.table]: sessionOf(s, a.table) + 1 },
       }
     }
     case 'soldOut':

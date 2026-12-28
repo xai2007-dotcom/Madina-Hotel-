@@ -1,13 +1,13 @@
 import { Trash2 } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { cartKey, MAX_NOTE } from '../lib/engine'
+import { cartKey } from '../lib/engine'
 import { money, plural } from '../lib/format'
 import { ask, dishText } from '../lib/lang'
 import { useHotel } from '../lib/store'
 import type { PayMethod } from '../lib/types'
-import type { useDraft } from '../ui/CartPanel'
+import { CartPanel, type useDraft } from '../ui/CartPanel'
 import { Sheet, useAct } from '../ui/common'
-import { MenuList, Stepper } from '../ui/MenuList'
+import { MenuList } from '../ui/MenuList'
 import { Paid, Payment } from '../ui/Payment'
 import { Bookings, type BookingForm } from './Bookings'
 
@@ -30,14 +30,19 @@ export function Counter({ sale, form, setForm }: {
   )
 }
 
-/** Food sold to take away: pick from the menu and take the money. It does not go to the kitchen screen. */
+/** Food to take away. The kitchen cooks it first and its bill waits in Bills; what needs no cooking is paid at once. */
 function Sale({ d }: { d: ReturnType<typeof useDraft> }) {
   const { menu } = useHotel()
   const { act, busy } = useAct('owner')
+  const [review, setReview] = useState(false)
   const [paying, setPaying] = useState(false)
   const [done, setDone] = useState<{ id: string; amount: number; method: PayMethod }>()
   // The same sale keeps its id, so trying again after a lost connection cannot record it twice.
   const attempt = useRef({ sale: '', id: '' })
+  const close = () => {
+    setReview(false)
+    setPaying(false)
+  }
   const pay = async (method: PayMethod, discount: number, total: number) => {
     const sale = { cart: Object.fromEntries(d.lines.map((l) => [cartKey(l), l.qty])), note: d.draft.note, method, discount, total }
     const key = JSON.stringify(sale)
@@ -46,7 +51,7 @@ function Sale({ d }: { d: ReturnType<typeof useDraft> }) {
     if (!(await act({ type: 'counter', id, ...sale }))) return
     attempt.current = { sale: '', id: '' }
     d.clear()
-    setPaying(false)
+    close()
     setDone({ id, amount: total, method })
   }
   return (
@@ -57,34 +62,29 @@ function Sale({ d }: { d: ReturnType<typeof useDraft> }) {
           <button className="quiet" onClick={() => ask('Remove every dish from this sale?') && d.clear()}><Trash2 size={18} /> Empty this sale</button>
         )}
       </div>
-      <p className="muted">Takeaway and parcel orders. Pick the dishes, take the money, done.</p>
+      <p className="muted">Takeaway and parcel orders. They go to the kitchen first, and the bill waits in Bills.</p>
       <MenuList menu={menu} cart={d.draft.cart} setCart={d.setCart} catering />
       {d.count > 0 && (
-        <button className="primary dock guest" onClick={() => setPaying(true)}>
+        <button className="primary dock guest" onClick={() => setReview(true)}>
           {plural(d.count, 'item')} · {money(d.total)}
-          <span>Take payment</span>
+          <span>Review order</span>
         </button>
       )}
-      {paying && d.count > 0 && (
-        <Sheet title="Counter sale" onClose={() => setPaying(false)}>
-          <ul className="dishes">
-            {d.lines.map((l) => {
-              const soldOut = menu.find((x) => x.id === l.dishId)!.soldOut
-              return (
-                <li className="dish" key={l.name}>
-                  <div className="grow">
-                    <b>{dishText(l.name)}</b>
-                    <span>{soldOut ? 'Sold out. Please remove.' : money(l.price * l.qty)}</span>
-                  </div>
-                  <Stepper line={l} soldOut={soldOut} cart={d.draft.cart} setCart={d.setCart} />
-                </li>
-              )
-            })}
-          </ul>
-          <label className="field">Customer name or note (optional)
-            <input maxLength={MAX_NOTE} value={d.draft.note} onChange={(e) => d.setNote(e.target.value)} />
-          </label>
-          <Payment subtotal={d.total} about="Counter" busy={busy || d.soldOut} onPaid={pay} />
+      {review && d.count > 0 && (
+        <Sheet title="Counter sale" onClose={close}>
+          {paying ? (
+            <>
+              <ul className="lines">
+                {d.lines.map((l) => <li key={l.name}><span><b>{l.qty}</b> × {dishText(l.name)}</span><span>{money(l.price * l.qty)}</span></li>)}
+              </ul>
+              <Payment subtotal={d.total} about="Counter" busy={busy || d.soldOut} onPaid={pay} />
+            </>
+          ) : (
+            <>
+              <CartPanel d={d} label="Send to kitchen" noteLabel="Customer name or note (optional)" onSent={close} />
+              <button className="quiet" disabled={d.busy || d.soldOut} onClick={() => setPaying(true)}>Nothing to cook, like a cold drink? Take payment now</button>
+            </>
+          )}
         </Sheet>
       )}
       {done && <Paid title="Sale saved" {...done} done="New sale" onClose={() => setDone(undefined)} />}

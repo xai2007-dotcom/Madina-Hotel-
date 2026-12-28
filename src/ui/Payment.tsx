@@ -45,7 +45,7 @@ export function Payment({ subtotal, about, busy, onPaid, was, missing, slip }: {
   missing?: string
   /** The bill being corrected, to start from its values. */
   was?: { discount: number; method?: PayMethod }
-  /** The bill to hand over before they pay. */
+  /** The bill to hand over before they pay. Offered again here once a discount changes it. */
   slip?: (totals: ReturnType<typeof billTotals>) => SlipRow[]
   onPaid: (method: PayMethod, discount: number, amount: number) => void
 }) {
@@ -69,7 +69,7 @@ export function Payment({ subtotal, about, busy, onPaid, was, missing, slip }: {
       </div>
       <Totals bill={bill} taxPercent={taxPercent} />
       <div className="row total"><span>To collect</span><b>{valid ? money(bill.amount) : '–'}</b></div>
-      {slip && valid && <PrintSlip slip={() => slip(bill)} label="Print bill" />}
+      {slip && valid && bill.discount > 0 && <PrintSlip slip={() => slip(bill)} label="Print bill" />}
       <Methods value={method} onChange={setMethod} />
       {method === 'UPI' && valid && <UpiCode amount={bill.amount} about={about} />}
       <p className="muted">Check that the money has arrived first. The app only records it.</p>

@@ -444,6 +444,9 @@ input.qty { width: 84px; text-align: center; font-weight: 700; }
 
 @page receipt { margin: 4mm; }
 .printing-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+/* Next to Settle bill: as easy to hit, but not to be mixed up with it. */
+.tablebill .printing-row { margin-top: 12px; justify-content: center; }
+.tablebill .printing-row > button:first-child { width: 100%; min-height: 52px; background: var(--card); border: 2px solid var(--green); color: var(--green); }
 @media print {
   body.printing #root { display: none; }
   .print { display: block; }

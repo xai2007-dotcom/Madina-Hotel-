@@ -5,6 +5,7 @@ import { brand } from '../brand'
 import { linesTotal, ordersTotal, placeName, RuleError, STATUS } from '../lib/engine'
 import { clock, money } from '../lib/format'
 import { dishText, getLang, LANGS, setLang, type Lang } from '../lib/lang'
+import { billTitle } from '../lib/slip'
 import { isQuick, send, useHotel } from '../lib/store'
 import type { Action, Order, Role } from '../lib/types'
 
@@ -121,12 +122,12 @@ export const StatusTag = ({ order }: { order: Order }) => (
   <span className={`tag s${order.status}`}>{STATUS[order.status]}</span>
 )
 
-/** Everything a table has ordered, as the one bill it will pay. Later orders join it until it is settled. */
+/** One open bill: everything a table has ordered so far, or a single counter order. */
 export function TableBill({ orders, actions, children }: { orders: Order[]; actions: (o: Order) => ReactNode; children?: ReactNode }) {
   return (
     <section className="card tablebill">
       <div className="row">
-        <h2>Table {orders[0].table} bill</h2>
+        <h2>{billTitle(orders[0])}</h2>
         <b className="big">{money(ordersTotal(orders))}</b>
       </div>
       {orders.length > 1 && <p className="muted">{orders.length} orders, one bill</p>}

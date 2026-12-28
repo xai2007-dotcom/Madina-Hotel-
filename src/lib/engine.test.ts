@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { changes } from '../../supabase/functions/hotel/server'
-import { apply, balanceOf, cartLines, emptyState, mergeLines, ordersTotal, ordersToday, paidSoFar } from './engine'
+import { apply, balanceOf, cartLines, emptyState, mergeLines, openBills, ordersTotal, ordersToday, paidSoFar } from './engine'
 import { dayOf } from './format'
 import { CATEGORIES, seedMenu } from './menu'
 import type { Action, Cart, Dish, PayInput, Role, State, Status } from './types'
@@ -319,6 +319,35 @@ describe('counter sales', () => {
     expect(() => run(fresh(), 'owner', sale({ cart: {} }))).toThrow('empty')
     expect(() => run(run(fresh(), 'owner', { type: 'soldOut', dishId: 2, value: true }), 'owner', sale())).toThrow('sold out')
     for (const role of ['guest', 'waiter', 'kitchen'] as Role[]) expect(() => run(fresh(), role, sale())).toThrow('cannot do that')
+  })
+})
+
+describe('counter orders', () => {
+  const order = (id: string, extra = {}) => ({ type: 'place', id, table: 0, session: 0, cart: { 2: 1 }, note: 'Rahul', total: 35, ...extra }) as Action
+  const pay = (id: string, extra = {}) => ({ type: 'settle', id: `bill-${id}`, table: 0, orderIds: [id], method: 'UPI', discount: 0, total: 35, ...extra }) as Action
+  const cook = (s: State, id: string) => ([0, 1] as Status[]).reduce((n, from) => run(n, 'kitchen', { type: 'advance', id, from }), s)
+  it('go to the kitchen first and are paid once ready, each on its own bill', () => {
+    let s = run(run(open(), 'owner', order('c1')), 'owner', order('c2'))
+    s = run(s, 'waiter', place('a', { 0: 1 }, 210))
+    expect(s.bills).toEqual([])
+    expect(s.orders[0]).toMatchObject({ table: 0, by: 'Counter', source: 'Waiter', status: 0, note: 'Rahul' })
+    expect(openBills(s.orders).map((g) => g.map((o) => o.id))).toEqual([['a'], ['c1'], ['c2']])
+    expect(() => run(s, 'owner', pay('c1'))).toThrow('not marked this ready')
+    s = cook(s, 'c1')
+    const paid = run(s, 'owner', pay('c1'))
+    expect(paid.orders.map((o) => o.id)).toEqual(['c2', 'a'])
+    expect(paid.bills).toMatchObject([{ table: 0, amount: 35, method: 'UPI', orders: [{ id: 'c1', status: 3 }] }])
+    expect(paid.sessions).toBe(s.sessions)
+    expect(run(paid, 'owner', pay('c1'))).toBe(paid)
+    expect(run(paid, 'owner', order('c1'))).toBe(paid)
+    expect(changes(s, paid, 'settle')).toMatchObject({ orders: [{ id: 'c1', status: 3, billId: 'bill-c1' }], ordersGone: [] })
+  })
+  it('cannot be placed by a guest or waiter, or settled as someone else’s', () => {
+    for (const role of ['guest', 'waiter'] as Role[]) expect(() => run(open(), role, order('c1'))).toThrow('Unknown table')
+    expect(() => run(open(), 'owner', order('c1', { table: 7 }))).toThrow('Unknown table')
+    const s = cook(run(run(open(), 'owner', order('c1')), 'owner', order('c2')), 'c1')
+    expect(() => run(s, 'owner', pay('c1', { orderIds: ['c1', 'c2'], total: 70 }))).toThrow('The bill changed')
+    expect(() => run(s, 'owner', pay('nope'))).toThrow('no open bill')
   })
 })
 

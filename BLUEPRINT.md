@@ -18,10 +18,11 @@ Pehla hissa batata hai ki app kya karta hai. Doosra hissa: isi se kisi dusre res
 
 ```text
 Waiter order leta hai → kitchen mein ghanti → Kitchen banata hai → Ready: waiter ke phone par ghanti → Serve
-→ usi table ke naye order usi bill mein → Owner: Settle bill → Print bill → paisa mila, mode chuno → Print receipt → History
+→ usi table ke naye order usi bill mein → Owner: Print bill → khana ho gaya → Settle bill → paisa mila, mode chuno → Print receipt → History
 ```
 
-**Takeaway:** Owner → Counter → dish chuno → paisa lo → receipt print. Kitchen mein nahi jaata.
+**Takeaway:** Owner → Counter → dish chuno → kitchen mein bhejo → ready par owner ko ghanti → Bills: Print bill, Settle bill →
+receipt. Cold drink jaisi cheez, jise banana nahi, ka paisa seedha le sakte ho.
 
 **Catering:** Owner → Counter → Catering bookings → naam, date, advance → beech mein part payment → delivery par baaki paisa
 → bill.
@@ -136,7 +137,7 @@ Already working, keep all of it:
 - Veg and non-veg marks and filters, dish search, sold out switch.
 - Bill history by day with search. Sales reports by day, dish and waiter.
 - Swiggy and Zomato orders typed in by a waiter: kitchen, rider handover, own totals. Not an automatic link to their apps. Off by default: `onlineOrders` in `src/brand.ts`.
-- Counter sales: the owner picks dishes for a takeaway order and takes the money. The bill closes at once. The order does not go to the kitchen screen.
+- Counter orders: the owner sends a takeaway order to the kitchen first. It has its own open bill in Bills, can be settled once the kitchen marks it ready, and rings on the owner's page then. What needs no cooking can be paid at once and stays out of the kitchen.
 - Corrections: a closed bill can be cancelled with a reason, or corrected. A correction cancels the old bill and makes a new one on the same day. Cancelled bills stay in History and count nowhere.
 - Catering bookings: customer, delivery date, advance, part payments and balance. Money counts on the day it comes in. The bill is made on delivery. The kitchen sees today's and tomorrow's, without money or phone numbers.
 - Receipts: on Android they go straight to an 80 mm ESC/POS printer through the RawBT app (`src/lib/receipt.ts`); elsewhere the print window opens.
@@ -196,7 +197,7 @@ publishable key.
 - `npm test` and `npm run build`.
 - Three separate browser windows as owner, waiter and kitchen: log in, order, cook, ring, serve, **order again on the same
   table, settle one bill**, find it in history, print.
-- A counter sale that stays out of the kitchen, a corrected and a cancelled bill, and a catering booking with an advance, a part
+- A counter order through the kitchen and settled after, a cold drink paid at once that stays out of the kitchen, a corrected and a cancelled bill, and a catering booking with an advance, a part
   payment, delivery, and one cancelled with money given back. The day's total must match each time.
 - Every screen in English, Hinglish and Hindi.
 - Wrong price, wrong PIN five times, 20 orders at once, a guest trying owner actions. All must be refused or handled.

@@ -1,16 +1,17 @@
 import { ChartColumn, History as HistoryIcon, ReceiptText, Settings as SettingsIcon, ShoppingBag } from 'lucide-react'
 import { useState } from 'react'
 import { brand } from '../brand'
-import { balanceOf, linesTotal, mergeLines, ONLINE_APPS, ordersTotal, PAY, sessionOf, tableList, unpaid } from '../lib/engine'
+import { balanceOf, billTotals, isCounter, linesTotal, mergeLines, ONLINE_APPS, openBills, ordersTotal, PAY, sessionOf, tableList, unpaid } from '../lib/engine'
 import { dayLabel, dueTime, money, plural } from '../lib/format'
 import { ask, dates, dishText } from '../lib/lang'
-import { tableSlip } from '../lib/slip'
+import { openSlip } from '../lib/slip'
 import { useHotel, useReport } from '../lib/store'
-import type { PayMethod } from '../lib/types'
+import type { Order, PayMethod } from '../lib/types'
 import { useDraft } from '../ui/CartPanel'
 import { Calls, OnlineOrder, Sheet, TableBill, useAct } from '../ui/common'
 import { StaffBar } from '../ui/Gate'
-import { Paid, Payment } from '../ui/Payment'
+import { OrderAlert } from '../ui/OrderAlert'
+import { Paid, Payment, PrintSlip } from '../ui/Payment'
 import type { BookingForm } from './Bookings'
 import { Counter } from './Counter'
 import { History } from './History'
@@ -23,9 +24,10 @@ export function Owner() {
   const { orders } = useHotel()
   const [tab, setTab] = useState<Tab>('Overview')
   // Kept here, so a look at another tab does not lose a half-made sale.
-  const sale = useDraft(0, 'waiter')
+  const sale = useDraft(0, 'owner')
   const [form, setForm] = useState<BookingForm>()
-  const tables = new Set(unpaid(orders).map((o) => o.table)).size
+  const [settling, setSettling] = useState<Order>()
+  const open = openBills(orders).length
   return (
     <>
       <StaffBar section="owner" />
@@ -34,19 +36,21 @@ export function Owner() {
           {(Object.entries(TABS) as [Tab, typeof ChartColumn][]).map(([t, Icon]) => (
             <button key={t} aria-current={t === tab ? 'page' : undefined} onClick={() => { setTab(t); scrollTo(0, 0) }}>
               <Icon size={20} />
-              <span>{t}{t === 'Bills' && tables > 0 && ` (${tables})`}</span>
+              <span>{t}{t === 'Bills' && open > 0 && ` (${open})`}</span>
             </button>
           ))}
         </div>
       </nav>
+      <OrderAlert role="waiter" onBill={setSettling} />
       <main className="wrap" key={tab}>
         <Calls role="owner" />
         {tab === 'Overview' && <Overview />}
         {tab === 'Counter' && <Counter sale={sale} form={form} setForm={setForm} />}
-        {tab === 'Bills' && <Bills />}
+        {tab === 'Bills' && <Bills onSettle={setSettling} />}
         {tab === 'History' && <History />}
         {tab === 'Settings' && <Settings />}
       </main>
+      {settling && <Settle key={settling.id} order={settling} onClose={() => setSettling(undefined)} />}
     </>
   )
 }
@@ -177,27 +181,25 @@ function Overview() {
   )
 }
 
-function Bills() {
+function Bills({ onSettle }: { onSettle: (o: Order) => void }) {
   const hotel = useHotel()
-  const orders = unpaid(hotel.orders)
+  const bills = openBills(hotel.orders)
   const online = hotel.orders.filter((o) => o.online)
-  const [paying, setPaying] = useState(0)
-  const tables = [...new Set(orders.map((o) => o.table))].sort((a, b) => a - b)
   const { act, busy } = useAct('owner')
   return (
     <>
       <div className="row head">
         <h1 className="page">Open bills</h1>
-        <b>{money(ordersTotal(orders))}</b>
+        <b>{money(ordersTotal(unpaid(hotel.orders)))}</b>
       </div>
-      {!tables.length && <p className="empty">No open bills. They appear here when a table orders.</p>}
+      {!bills.length && <p className="empty">No open bills. They appear here when a table orders.</p>}
       <div className="grid">
-        {tables.map((t) => {
-          const group = orders.filter((o) => o.table === t)
-          const waiting = group.filter((o) => o.status !== 3).length
+        {bills.map((group) => {
+          const cooking = isCounter(group[0]) && group[0].status < 2
+          const waiting = isCounter(group[0]) ? 0 : group.filter((o) => o.status !== 3).length
           return (
             <TableBill
-              key={t}
+              key={group[0].table || group[0].id}
               orders={group}
               actions={(o) =>
                   o.status === 0 && (
@@ -207,11 +209,14 @@ function Bills() {
                   )
               }
             >
-              {waiting ? (
+              {cooking ? (
+                <p className="muted">Still in the kitchen.</p>
+              ) : waiting ? (
                 <p className="muted">{plural(waiting, 'order')} still to be served.</p>
               ) : (
-                <button className="primary" onClick={() => setPaying(t)}>Settle bill</button>
+                <button className="primary" onClick={() => onSettle(group[0])}>Settle bill</button>
               )}
+              <PrintSlip label="Print bill" slip={() => openSlip(group, billTotals(ordersTotal(group), 0, hotel.settings.taxPercent), hotel.settings, hotel.demo)} />
             </TableBill>
           )
         })}
@@ -223,24 +228,26 @@ function Bills() {
           <div className="grid">{online.map((o) => <OnlineOrder key={o.id} order={o} />)}</div>
         </>
       )}
-      {paying > 0 && <Settle table={paying} onClose={() => setPaying(0)} />}
     </>
   )
 }
 
-function Settle({ table, onClose }: { table: number; onClose: () => void }) {
+/** Takes the money for the open bill that `order` is on. */
+function Settle({ order, onClose }: { order: Order; onClose: () => void }) {
   const hotel = useHotel()
   const { act, busy } = useAct('owner')
+  const { table } = order
   const [session] = useState(() => sessionOf(hotel, table))
-  // Kept for this table, so trying again after a lost connection cannot take the money twice.
+  // Kept for this bill, so trying again after a lost connection cannot take the money twice.
   const [id] = useState(() => crypto.randomUUID())
   const [paid, setPaid] = useState<{ amount: number; method: PayMethod }>()
-  const group = hotel.orders.filter((o) => o.table === table)
+  const group = openBills(hotel.orders).find((g) => g.some((o) => (table ? o.table === table : o.id === order.id))) ?? []
   const lines = mergeLines(group)
   const gone = !group.length || session !== sessionOf(hotel, table)
-  if (paid) return <Paid title={`Table ${table} settled`} id={id} {...paid} done="Done" onClose={onClose} />
+  const name = table ? `Table ${table}` : `Counter #${order.no}`
+  if (paid) return <Paid title={`${name} settled`} id={id} {...paid} done="Done" onClose={onClose} />
   return (
-    <Sheet title={`Settle table ${table}`} onClose={onClose}>
+    <Sheet title={table ? `Settle table ${table}` : `Settle counter #${order.no}`} onClose={onClose}>
       {gone ? (
         <p className="empty">{busy ? 'Wait…' : 'This bill is already closed. You can find it in History.'}</p>
       ) : (
@@ -252,9 +259,9 @@ function Settle({ table, onClose }: { table: number; onClose: () => void }) {
           </ul>
           <Payment
             subtotal={linesTotal(lines)}
-            about={`Table ${table}`}
+            about={name}
             busy={busy}
-            slip={(totals) => tableSlip(table, lines, totals, hotel.settings, hotel.demo)}
+            slip={(totals) => openSlip(group, totals, hotel.settings, hotel.demo)}
             onPaid={async (method, discount, total) => {
               const orderIds = group.map((o) => o.id)
               if (await act({ type: 'settle', id, table, orderIds, method, discount, total })) setPaid({ amount: total, method })

@@ -150,7 +150,17 @@ Just now | Abhi | अभी
 {} min | {1} min | {1} मिनट
 Counter | Counter | काउंटर
 Counter sale | Counter sale | काउंटर बिक्री
-Takeaway and parcel orders. Pick the dishes, take the money, done. | Parcel aur bahar ke orders. Dish chuno, paisa lo, ho gaya. | पार्सल और बाहर के ऑर्डर। डिश चुनें, पैसा लें, हो गया।
+Takeaway and parcel orders. They go to the kitchen first, and the bill waits in Bills. | Parcel aur bahar ke orders. Pehle kitchen mein jaate hain, bill Bills mein rahta hai. | पार्सल और बाहर के ऑर्डर। पहले रसोई में जाते हैं, बिल "बिल" में रहता है।
+Nothing to cook, like a cold drink? Take payment now | Kuch banana nahi, jaise cold drink? Abhi payment lo | कुछ बनाना नहीं, जैसे कोल्ड ड्रिंक? अभी भुगतान लें
+Order sent to the kitchen. The bill waits in Bills. | Order kitchen mein gaya. Bill Bills mein hai. | ऑर्डर रसोई में गया। बिल "बिल" में है।
+Still in the kitchen. | Abhi kitchen mein ban raha hai. | अभी रसोई में बन रहा है।
+Counter #{} bill | Counter #{1} ka bill | काउंटर #{1} का बिल
+Settle counter #{} | Counter #{1} ka bill band karo | काउंटर #{1} का बिल बंद करें
+Counter #{} settled | Counter #{1} ka bill band ho gaya | काउंटर #{1} का बिल बंद हो गया
+Counter is ready | Counter ka order ready hai | काउंटर का ऑर्डर तैयार है
+Open the bill | Bill kholo | बिल खोलें
+Handed over | De diya | दे दिया
+Order #{} handed over. | Order #{1} de diya. | ऑर्डर #{1} दे दिया।
 Take payment | Payment lo | भुगतान लें
 Customer name or note (optional) | Customer ka naam ya note (zaroori nahi) | ग्राहक का नाम या नोट (ज़रूरी नहीं)
 Empty this sale | Sab hatao | सब हटाएं
@@ -498,6 +508,7 @@ Someone already updated this order. | Yeh order kisi ne pehle hi badal diya. | �
 The kitchen has not marked this ready yet. | Kitchen ne abhi ready nahi kiya hai. | रसोई ने अभी तैयार नहीं किया है।
 The kitchen has started this order, so it cannot be cancelled. | Kitchen ne banana shuru kar diya, ab cancel nahi hoga. | रसोई ने बनाना शुरू कर दिया, अब रद्द नहीं होगा।
 This table has no open bill. | Is table ka koi khula bill nahi hai. | इस टेबल का कोई खुला बिल नहीं है।
+This order has no open bill. | Is order ka koi khula bill nahi hai. | इस ऑर्डर का कोई खुला बिल नहीं है।
 Some orders are not served yet. | Kuch orders abhi diye nahi gaye. | कुछ ऑर्डर अभी परोसे नहीं गए।
 The bill changed. Check the new total first. | Bill badal gaya. Pehle naya total dekho. | बिल बदल गया। पहले नया टोटल देखें।
 The discount cannot be more than the bill. | Discount bill se zyada nahi ho sakta. | छूट बिल से ज़्यादा नहीं हो सकती।

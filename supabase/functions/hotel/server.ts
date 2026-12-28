@@ -1,5 +1,5 @@
 import { brand } from '../../../src/brand.ts'
-import { apply, placeName, RuleError } from '../../../src/lib/engine.ts'
+import { apply, isCounter, placeName, RuleError } from '../../../src/lib/engine.ts'
 import type { Action, Role, State } from '../../../src/lib/types.ts'
 import { isPushService, newKeys, push, type Keys, type Phone } from './push.ts'
 
@@ -121,8 +121,8 @@ export async function handle(req: Request, env: Env): Promise<Response> {
         const placed = action.type === 'place'
         if (order && (placed || (action.type === 'advance' && order.status === 2)))
           env.later(
-            // A new order goes to every kitchen phone, a finished one back to whoever took it.
-            rpc('hotel_push_phones', placed ? { p_by: null, p_role: 'kitchen' } : { p_by: order.by ?? null })
+            // A new order goes to every kitchen phone, a finished one back to whoever took it, at the counter the owner.
+            rpc('hotel_push_phones', placed ? { p_by: null, p_role: 'kitchen' } : { p_by: isCounter(order) ? 'Owner' : (order.by ?? null) })
               .then((phones) =>
                 notify(phones, {
                   title: placed ? `New order: ${placeName(order)}` : `${placeName(order)} is ready`,

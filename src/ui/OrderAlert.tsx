@@ -1,23 +1,28 @@
-import { BellRing, Check, CookingPot } from 'lucide-react'
+import { BellRing, Check, CookingPot, ReceiptText } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { brand } from '../brand'
 import { dishText } from '../lib/lang'
 import { bell, BELLS } from '../lib/sound'
-import { placeName } from '../lib/engine'
+import { isCounter, placeName } from '../lib/engine'
 import { useHotel } from '../lib/store'
+import type { Order } from '../lib/types'
 import { Sheet, useAct } from './common'
 
 /**
  * Rings until someone answers. In the kitchen for every new order, at the waiter for a finished order
- * they took, or one a customer sent.
+ * they took, or one a customer sent. The owner hears finished counter orders.
  */
-export function OrderAlert({ role }: { role: 'waiter' | 'kitchen' }) {
+export function OrderAlert({ role, onBill }: {
+  role: 'waiter' | 'kitchen'
+  /** On the owner's own page: only counter orders ring, and this opens their bill. */
+  onBill?: (o: Order) => void
+}) {
   const { orders, me } = useHotel()
   const { act, busy } = useAct(role)
   const kind = role === 'kitchen' ? 'new' : 'ready'
   const key = `${brand.id}:${kind}-seen`
   const [seen, setSeen] = useState<string[]>(() => JSON.parse(sessionStorage.getItem(key) ?? '[]'))
-  const list = orders.filter((o) => (kind === 'new' ? o.status === 0 : o.status === 2 && (!o.by || o.by === me.name)) && !seen.includes(o.id))
+  const list = orders.filter((o) => (kind === 'new' ? o.status === 0 : o.status === 2 && (isCounter(o) ? me.role === 'owner' : !onBill && (!o.by || o.by === me.name))) && !seen.includes(o.id))
   const ringing = list.length > 0
 
   // Browsers only allow sound after a tap. Logging in counts, reopening the app does not.
@@ -60,16 +65,16 @@ export function OrderAlert({ role }: { role: 'waiter' | 'kitchen' }) {
     })
   }, [waiting, kind])
 
-  const answer = () => {
-    const next = [...seen, ...list.map((o) => o.id)].slice(-200)
+  const answer = (done = list) => {
+    const next = [...seen, ...done.map((o) => o.id)].slice(-200)
     sessionStorage.setItem(key, JSON.stringify(next))
     setSeen(next)
   }
   return (
     <>
-      {!sound && <button className="soundoff"><BellRing size={20} /> Tap here to turn on the bell</button>}
+      {!sound && (!onBill || orders.some(isCounter)) && <button className="soundoff"><BellRing size={20} /> Tap here to turn on the bell</button>}
       {ringing && (
-        <Sheet title={kind === 'new' ? 'New order' : 'Order ready'} onClose={answer}>
+        <Sheet title={kind === 'new' ? 'New order' : 'Order ready'} onClose={() => answer()}>
           <div className="readyalert" role="alert">
             <BellRing size={44} />
             {list.map((o) => (
@@ -79,14 +84,16 @@ export function OrderAlert({ role }: { role: 'waiter' | 'kitchen' }) {
                 {kind === 'new' && o.note && <p className="note" translate="no">{o.note}</p>}
                 {kind === 'new' ? (
                   <button disabled={busy} onClick={() => act({ type: 'advance', id: o.id, from: 0 })}><CookingPot size={18} /> Start preparing</button>
+                ) : onBill ? (
+                  <button onClick={() => { answer([o]); onBill(o) }}><ReceiptText size={18} /> Open the bill</button>
                 ) : (
-                  <button disabled={busy} onClick={() => act({ type: 'advance', id: o.id, from: 2 }, o.online ? `${placeName(o)} given to the rider.` : `Table ${o.table} served.`)}>
-                    <Check size={18} /> {o.online ? 'Given to rider' : 'Mark served'}
+                  <button disabled={busy} onClick={() => act({ type: 'advance', id: o.id, from: 2 }, o.online ? `${placeName(o)} given to the rider.` : isCounter(o) ? `Order #${o.no} handed over.` : `Table ${o.table} served.`)}>
+                    <Check size={18} /> {o.online ? 'Given to rider' : isCounter(o) ? 'Handed over' : 'Mark served'}
                   </button>
                 )}
               </div>
             ))}
-            <button className="primary" onClick={answer}>OK, stop the bell</button>
+            <button className="primary" onClick={() => answer()}>OK, stop the bell</button>
           </div>
         </Sheet>
       )}
