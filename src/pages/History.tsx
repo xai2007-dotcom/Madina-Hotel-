@@ -7,6 +7,7 @@ import { dates, dishText, t } from '../lib/lang'
 import { billSlip, paidText } from '../lib/slip'
 import { getBills, useHotel } from '../lib/store'
 import type { Bill } from '../lib/types'
+import { report } from '../lib/report'
 import { notify, Sheet, useAct } from '../ui/common'
 import { Payment, PrintSlip, Totals } from '../ui/Payment'
 
@@ -33,7 +34,8 @@ export function History() {
     const timer = setTimeout(() => {
       getBills(old.at(-1)?.no ?? null, size).then(
         (page) => current && setBills({ list: [...old, ...page], end: page.length < size, upTo }),
-        () => {
+        (e) => {
+          report(e)
           if (!current) return
           setFailed(true)
           notify('Could not load the bills. Check the internet and try again.', true)

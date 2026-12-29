@@ -98,6 +98,7 @@ Copy everything except `.git`, `node_modules`, `dist`, `.env.local`, `supabase/.
 | `src/styles.css`, `src/pages/Home.tsx` | The new look, step 5 |
 | `public/` | Logo, `icon-192`, `icon-512`, `icon-maskable`, `icon-apple`, `food/hero.webp` |
 | `public/sw.js` | The `CACHE` name |
+| `public/pulse.js` | `KEY`: the new app's own key from the Developer Panel, or its errors land under Madina Hotel. Without one, remove the file, its tag in `index.html` and its entry in `sw.js` |
 | `.github/workflows/deploy.yml` | Branch, project URL, publishable key |
 | `supabase/config.jsonc`, `package.json`, `README.md` | Name |
 

@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { brand } from '../brand.ts'
 import { apply, emptyState, RuleError } from './engine.ts'
+import { report } from './report.ts'
 import { supabase } from './supabase.ts'
 import type { Action, Bill, PayMethod, Role, State } from './types.ts'
 
@@ -118,7 +119,8 @@ export function refresh(): Promise<void> {
         const { plan, planRequest, daily, undoPrices, staff, nextBill, bookings } = { ...emptyState(), ...rest }
         update({ ...rest, plan, planRequest, daily, undoPrices, staff, nextBill, bookings, menu: menu ?? base.menu, status: 'live' })
         remember()
-      } catch {
+      } catch (e) {
+        report(e)
         update({ status: base.status === 'loading' ? 'loading' : 'offline' })
       }
     } while (again)

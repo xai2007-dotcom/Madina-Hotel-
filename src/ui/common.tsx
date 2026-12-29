@@ -8,12 +8,16 @@ import { dishText, getLang, LANGS, setLang, type Lang } from '../lib/lang'
 import { billTitle } from '../lib/slip'
 import { isQuick, send, useHotel } from '../lib/store'
 import type { Action, Order, Role } from '../lib/types'
+import { report } from '../lib/report'
 
 type Toast = { text: string; bad: boolean }
 let showToast: (t: Toast) => void = () => {}
 export const notify = (text: string, bad = false) => showToast({ text, bad })
 
-export const problem = (e: unknown) => (e instanceof RuleError ? e.message : 'That did not go through. Please try again.')
+export const problem = (e: unknown) => {
+  report(e)
+  return e instanceof RuleError ? e.message : 'That did not go through. Please try again.'
+}
 
 export function Toasts() {
   const [toast, setToast] = useState<Toast>()

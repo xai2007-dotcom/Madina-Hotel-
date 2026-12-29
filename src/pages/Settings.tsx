@@ -7,6 +7,7 @@ import { CATEGORIES } from '../lib/menu'
 import { ask, dishText, t } from '../lib/lang'
 import { changePassword, getAllBills, useHotel } from '../lib/store'
 import type { Bill, Dish, DishInput, PriceChange, Settings as SettingsData, Staff } from '../lib/types'
+import { report } from '../lib/report'
 import { notify, Print, problem, Sheet, Switch, useAct, useNow, VegMark } from '../ui/common'
 import { priceText } from '../ui/MenuList'
 import { PinInput } from '../ui/Gate'
@@ -472,7 +473,8 @@ function DataSettings() {
     setLoading(true)
     try {
       make(await getAllBills())
-    } catch {
+    } catch (e) {
+      report(e)
       notify('Could not load the bills. Check the internet and try again.', true)
     }
     setLoading(false)

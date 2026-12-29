@@ -2,7 +2,7 @@
 // on the next open. Built files have a hash in their name and never change, so the cache is safe for them.
 const CACHE = 'madina-v1'
 
-const SHELL = ['./manifest.webmanifest', './logo.png', './logo-pot.png', './logo-lid.png', './icon-192.png']
+const SHELL = ['./pulse.js', './manifest.webmanifest', './logo.png', './logo-pot.png', './logo-lid.png', './icon-192.png']
 
 /** Store the page, the script and style it names, and the logo, so one visit is enough to work offline. */
 async function precache() {

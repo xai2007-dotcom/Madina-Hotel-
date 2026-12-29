@@ -54,6 +54,7 @@ npm run dev
 ## Code
 
 - `src/brand.ts`: the restaurant's name, address and colour
+- `public/pulse.js`: tells the developer when the app breaks. Set its `VERSION` with the one in `package.json`
 - `src/lib/engine.ts`: every rule for orders and bills, as one pure function
 - `src/lib/store.ts`: reading, writing, login and live updates
 - `supabase/migrations/`: tables and database functions
